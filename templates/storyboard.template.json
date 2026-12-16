@@ -1,5 +1,6 @@
 {
-  "version": "1.1",
+  "version": "1.2",
+  "assets_manifest": "",
   "title": "",
   "logline": "",
   "genre": "",
@@ -25,7 +26,8 @@
       "name": "",
       "description": "",
       "lock_phrase": "",
-      "voice": ""
+      "voice": "",
+      "asset": ""
     }
   ],
   "props": [],
@@ -63,6 +65,7 @@
       "time_of_day": "夜",
       "characters": [],
       "props": [],
+      "refs": [],
       "purpose": "",
       "start_state": "",
       "end_state": "",

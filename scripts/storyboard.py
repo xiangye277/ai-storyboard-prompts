@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Command-line helpers for the AI storyboard JSON format. Standard library only.
 
-    python scripts/storyboard.py validate    <storyboard.json>
+    python scripts/storyboard.py validate    <storyboard.json> [--no-assets]
+    python scripts/storyboard.py assets      <storyboard.json> [--manifest PATH] [--pin]
     python scripts/storyboard.py gates       <storyboard.json>
     python scripts/storyboard.py render      <storyboard.json> [-o storyboard.md]
     python scripts/storyboard.py export-csv  <storyboard.json> [-o storyboard.csv]
@@ -10,9 +11,13 @@
     python scripts/storyboard.py prompt      <storyboard.json> <SHOT_ID> --kind image|video|frame|negative|all
     python scripts/storyboard.py new         "<title>" [-o storyboard.json]
 
-`validate` checks the structure (same rules as schema/storyboard.schema.json plus cross-references).
+`validate` checks the structure (same rules as schema/storyboard.schema.json plus cross-references)
+and, when `assets_manifest` is set, the local asset layer: files exist, sha256 matches the pinned
+hash, shot refs and `@ASSET-ID` tokens line up.
+`assets` prints the resolved asset table (mapping to `@图片N`, staleness); `--pin` writes current
+sha256 hashes back into the manifest.
 `gates` adds the editorial quality gates borrowed from upstream projects (beat coverage, lock
-phrases present verbatim, shot-size rhythm, dialogue budget).
+phrases present verbatim, shot-size rhythm, dialogue budget, asset freshness).
 """
 
 import argparse
@@ -21,6 +26,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,15 +44,22 @@ STR_OPTIONAL_SHOT = (
     "purpose", "start_state", "end_state", "blocking", "dialogue", "dialogue_speaker", "sound",
     "beat", "frame_prompt", "negative_prompt", "transition", "notes",
 )
-LIST_OPTIONAL_SHOT = ("characters", "props", "continuity_locks")
+LIST_OPTIONAL_SHOT = ("characters", "props", "continuity_locks", "refs")
 VAGUE_WORDS = ("masterpiece", "hyperrealistic", "8k", "8K", "ultra detailed", "award-winning")
 CSV_COLUMNS = (
     "id", "scene", "beat", "shot_size", "camera_angle", "camera_movement", "lens", "composition",
-    "lighting", "duration_sec", "location", "time_of_day", "characters", "props", "purpose",
+    "lighting", "duration_sec", "location", "time_of_day", "characters", "props", "refs", "purpose",
     "start_state", "end_state", "blocking", "action", "dialogue", "dialogue_speaker", "sound",
     "image_prompt", "video_prompt", "frame_prompt", "negative_prompt", "continuity_locks",
     "transition", "notes",
 )
+ASSET_SCHEMA = "storyboard-assets/1.0"
+ASSET_TYPES = ("character", "prop", "location", "style", "voice", "other")
+ASSET_STATUSES = ("ready", "planned", "stale", "rejected")
+ASSET_ID_RE = re.compile(r"^[A-Z][A-Z0-9_-]*$")
+REF_TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_-]*)")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+PROMPT_FIELDS = ("image_prompt", "video_prompt", "frame_prompt")
 
 
 def load(path: Path) -> dict:
@@ -59,6 +72,288 @@ def load(path: Path) -> dict:
 
 def _is_str_list(value) -> bool:
     return isinstance(value, list) and all(isinstance(x, str) for x in value)
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def manifest_path(doc: dict, base_dir="", override: str = ""):
+    """Resolve the assets manifest: --manifest wins, else doc.assets_manifest relative to base_dir."""
+    if override:
+        return Path(override)
+    rel = doc.get("assets_manifest")
+    if not (isinstance(rel, str) and rel.strip()):
+        return None
+    path = Path(rel)
+    if path.is_absolute():
+        return path
+    return ((Path(base_dir) if base_dir else Path(".")) / path).resolve()
+
+
+def load_manifest(path: Path) -> dict:
+    with open(path, "r", encoding="utf-8-sig") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError("assets manifest root must be a JSON object")
+    return data
+
+
+def ref_mapping(doc: dict) -> dict:
+    """Assign 图片 numbers in first-use order across shots: {asset_id: 1..N}."""
+    mapping = {}
+    for shot in doc.get("shots", []) or []:
+        for rid in (shot.get("refs") or []):
+            if isinstance(rid, str) and rid not in mapping:
+                mapping[rid] = len(mapping) + 1
+    return mapping
+
+
+def substitute_refs(text: str, mapping: dict) -> str:
+    """Turn @ASSET-ID tokens into @图片N (canvas / Seedance upload numbering)."""
+    if not text:
+        return text
+    return REF_TOKEN_RE.sub(
+        lambda m: f"@图片{mapping[m.group(1)]}" if m.group(1) in mapping else m.group(0), text
+    )
+
+
+def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
+    """Resolve the self-use asset layer against the storyboard.
+
+    Checks: manifest shape, ids, files on disk, pinned sha256 (staleness), shot refs, @tokens in
+    prompts and lock_phrase agreement with the storyboard registries.
+    """
+    report = {
+        "ok": True, "manifest": None, "assets": [], "errors": [], "warnings": [],
+        "mapping": ref_mapping(doc), "used_by": {}, "unused": [],
+    }
+    errors, warnings = report["errors"], report["warnings"]
+    mpath = manifest_path(doc, base_dir, manifest_override)
+    if mpath is None:
+        return report
+    report["manifest"] = str(mpath)
+    if not mpath.is_file():
+        errors.append(f"assets manifest not found: {mpath}")
+        report["ok"] = False
+        return report
+    try:
+        manifest = load_manifest(mpath)
+    except (OSError, ValueError) as exc:
+        errors.append(f"assets manifest unreadable: {exc}")
+        report["ok"] = False
+        return report
+    if manifest.get("schema") != ASSET_SCHEMA:
+        errors.append(f'assets manifest: schema must be "{ASSET_SCHEMA}"')
+    raw_assets = manifest.get("assets")
+    if not isinstance(raw_assets, list):
+        errors.append("assets manifest: assets must be an array")
+        raw_assets = []
+
+    owners = {}
+    for registry in ("characters", "props", "locations"):
+        for item in (doc.get(registry) or []):
+            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                owners[item["id"]] = item
+
+    mdir = mpath.parent
+    by_id = {}
+    entries = []
+    for i, item in enumerate(raw_assets):
+        where = f"assets[{i}]"
+        if not isinstance(item, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        aid = item.get("id")
+        if not isinstance(aid, str) or not ASSET_ID_RE.match(aid):
+            errors.append(f"{where}: id must match [A-Z][A-Z0-9_-]*")
+            continue
+        where = f"asset {aid}"
+        if aid in by_id:
+            errors.append(f"{where}: duplicate asset id")
+            continue
+        by_id[aid] = item
+        status = item.get("status", "ready")
+        entry = {
+            "id": aid, "type": item.get("type"), "name": item.get("name"), "status": status,
+            "file": item.get("file"), "sha256": item.get("sha256"), "exists": None, "sha_ok": None,
+            "owner": item.get("owner"), "tier": item.get("tier"), "view": item.get("view"),
+            "prompt": item.get("prompt"), "parent": item.get("parent"),
+        }
+        entries.append(entry)
+        if item.get("type") not in ASSET_TYPES:
+            errors.append(f"{where}: type must be one of {'|'.join(ASSET_TYPES)}")
+        if not (isinstance(item.get("name"), str) and item["name"].strip()):
+            errors.append(f"{where}: name must be a non-empty string")
+        if status not in ASSET_STATUSES:
+            errors.append(f"{where}: status must be one of {'|'.join(ASSET_STATUSES)}")
+        tier = item.get("tier")
+        if tier is not None and (not isinstance(tier, int) or isinstance(tier, bool) or not 1 <= tier <= 4):
+            errors.append(f"{where}: tier must be an integer 1-4")
+        owner = item.get("owner")
+        if owner is not None:
+            if not isinstance(owner, str) or owner not in owners:
+                errors.append(f"{where}: owner {owner!r} is not a characters/props/locations id in the storyboard")
+            else:
+                want = owners[owner].get("lock_phrase")
+                got = item.get("lock_phrase")
+                if isinstance(want, str) and want.strip() and isinstance(got, str) and got.strip() and want.strip() != got.strip():
+                    errors.append(f"{where}: lock_phrase differs from {owner}.lock_phrase")
+        fpath = None
+        frel = item.get("file")
+        if frel is not None and not (isinstance(frel, str) and frel.strip()):
+            errors.append(f"{where}: file must be a non-empty string")
+        elif isinstance(frel, str):
+            fpath = Path(frel)
+            if not fpath.is_absolute():
+                fpath = mdir / fpath
+        if status in ("ready", "stale"):
+            if fpath is None:
+                errors.append(f"{where}: file is required when status is {status}")
+            else:
+                entry["exists"] = fpath.is_file()
+                if not entry["exists"]:
+                    errors.append(f"{where}: file not found: {frel}")
+                else:
+                    actual = file_sha256(fpath)
+                    entry["actual_sha256"] = actual
+                    pinned = item.get("sha256")
+                    if isinstance(pinned, str) and SHA256_RE.match(pinned):
+                        entry["sha_ok"] = actual == pinned
+                        if actual != pinned:
+                            errors.append(
+                                f"{where}: STALE — {frel} changed since it was pinned "
+                                "(review, regenerate affected prompts, then `storyboard.py assets --pin`)"
+                            )
+                    elif pinned is not None:
+                        errors.append(f"{where}: sha256 must be 64 lowercase hex characters")
+                    else:
+                        warnings.append(f"{where}: no sha256 pinned — staleness cannot be detected")
+        elif status == "planned" and fpath is not None and fpath.is_file():
+            entry["exists"] = True
+            entry["actual_sha256"] = file_sha256(fpath)
+    report["assets"] = entries
+
+    # parent chains (derived views hang off an anchor)
+    for entry in entries:
+        parent = entry.get("parent")
+        if parent is None:
+            continue
+        if not isinstance(parent, str) or parent not in by_id:
+            errors.append(f"asset {entry['id']}: parent {parent!r} is not an asset id")
+            continue
+        seen, cur = {entry["id"]}, parent
+        while cur is not None and cur in by_id and cur not in seen:
+            seen.add(cur)
+            cur = by_id[cur].get("parent")
+        if cur in seen:
+            errors.append(f"asset {entry['id']}: parent chain loops")
+
+    # shot refs + prompt tokens
+    used_by = {}
+    for shot in doc.get("shots", []) or []:
+        if not isinstance(shot, dict):
+            continue
+        sid = shot.get("id", "?")
+        refs = shot.get("refs") or []
+        if not _is_str_list(refs):
+            errors.append(f"{sid}: refs must be an array of asset ids")
+            refs = []
+        for rid in refs:
+            if rid not in by_id:
+                errors.append(f"{sid}: refs unknown asset {rid}")
+                continue
+            used_by.setdefault(rid, []).append(sid)
+            status = by_id[rid].get("status", "ready")
+            if status in ("planned", "rejected"):
+                errors.append(f"{sid}: references asset {rid} whose status is {status}")
+        texts = " ".join(str(shot.get(field) or "") for field in PROMPT_FIELDS)
+        tokens = set(REF_TOKEN_RE.findall(texts))
+        for token in sorted(tokens - set(refs)):
+            errors.append(f"{sid}: prompt token @{token} is not listed in refs")
+        for rid in refs:
+            if rid in by_id and rid not in tokens:
+                warnings.append(f"{sid}: ref {rid} is never mentioned as @{rid} in its prompts")
+    report["used_by"] = used_by
+    report["unused"] = [aid for aid in by_id if aid not in used_by]
+    for aid in report["unused"]:
+        warnings.append(f"asset {aid}: in manifest but never referenced by a shot")
+    report["ok"] = not errors
+    return report
+
+
+def validate_assets(doc: dict, base_dir="", manifest_override: str = "") -> list:
+    if manifest_path(doc, base_dir, manifest_override) is None:
+        return []
+    return asset_report(doc, base_dir, manifest_override)["errors"]
+
+
+def pin_assets(doc: dict, base_dir="", manifest_override: str = "") -> int:
+    """Write current sha256 (+updated_at) for every manifest asset whose file exists."""
+    mpath = manifest_path(doc, base_dir, manifest_override)
+    if mpath is None or not mpath.is_file():
+        raise ValueError("assets manifest not found")
+    manifest = load_manifest(mpath)
+    mdir = mpath.parent
+    today = date.today().isoformat()
+    count = 0
+    for item in manifest.get("assets") or []:
+        if not isinstance(item, dict):
+            continue
+        frel = item.get("file")
+        if not (isinstance(frel, str) and frel.strip()):
+            continue
+        fpath = Path(frel)
+        if not fpath.is_absolute():
+            fpath = mdir / fpath
+        if not fpath.is_file():
+            continue
+        item["sha256"] = file_sha256(fpath)
+        item["updated_at"] = today
+        if item.get("status") in ("planned", "stale") or item.get("status") not in ASSET_STATUSES:
+            item["status"] = "ready"
+        count += 1
+    with open(mpath, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    return count
+
+
+def _asset_by_id(report: dict) -> dict:
+    return {a["id"]: a for a in report.get("assets", [])}
+
+
+def asset_markdown(doc: dict, report: dict) -> str:
+    """The 素材上传清单 section: image number -> asset -> file, plus per-asset prompts."""
+    mapping = report.get("mapping") or {}
+    if not mapping:
+        return ""
+    by_id = _asset_by_id(report)
+    used_by = report.get("used_by") or {}
+    lines = [
+        "## 素材上传清单", "",
+        "> 先按编号把本地素材上传到画布 / 模型，再跑提示词；提示词里的 `@图片N` 就是下表第 N 项"
+        "（按首次引用顺序编号，增删素材会自动重排）。文件与 sha256 由 `storyboard.py assets` 校验。", "",
+        "| 编号 | 素材 id | 类型 | 名称 | 文件 | 用于镜头 |", "|---|---|---|---|---|---|",
+    ]
+    ordered = sorted(mapping.items(), key=lambda kv: kv[1])
+    for aid, n in ordered:
+        a = by_id.get(aid, {})
+        shots = "、".join(used_by.get(aid, []))
+        lines.append(
+            f"| @图片{n} | {aid} | {a.get('type','')} | {a.get('name','')} | {a.get('file') or '—'} | {shots} |"
+        )
+    prompts = [(n, aid, by_id.get(aid, {})) for aid, n in ordered if by_id.get(aid, {}).get("prompt")]
+    if prompts:
+        lines += ["", "### 素材 prompt（重新生成 / 补图时用）", ""]
+        for n, aid, a in prompts:
+            meta = "，".join(str(x) for x in (a.get("type"), f"tier {a['tier']}" if a.get("tier") else None, a.get("view")) if x)
+            lines += [f"- **@图片{n} · {aid}**（{meta}）", "", "```text", str(a["prompt"]), "```", ""]
+    lines.append("")
+    return "\n".join(lines)
 
 
 def validate(doc: dict) -> list:
@@ -74,6 +369,10 @@ def validate(doc: dict) -> list:
     style = doc.get("style")
     if not isinstance(style, dict) or not (isinstance(style.get("visual"), str) and style["visual"].strip()):
         errors.append("style.visual must be a non-empty string")
+    if doc.get("assets_manifest") not in (None, "") and not (
+        isinstance(doc["assets_manifest"], str) and doc["assets_manifest"].strip()
+    ):
+        errors.append("assets_manifest must be a non-empty path string")
 
     # optional registries
     lock_ids = set()
@@ -140,6 +439,8 @@ def validate(doc: dict) -> list:
             for field in fields:
                 if not (isinstance(item.get(field), str) and item[field].strip()):
                     errors.append(f"{registry}[{i}]: {field} must be a non-empty string")
+            if item.get("asset") is not None and not (isinstance(item.get("asset"), str) and item["asset"].strip()):
+                errors.append(f"{registry}[{i}]: asset must be an asset id string")
 
     shots = doc.get("shots")
     if not isinstance(shots, list) or not shots:
@@ -190,8 +491,12 @@ def validate(doc: dict) -> list:
     return errors
 
 
-def gates(doc: dict) -> list:
-    """Editorial quality gates. Returns [(level, message)] with level pass|warn|fail."""
+def gates(doc: dict, base_dir="") -> list:
+    """Editorial quality gates. Returns [(level, message)] with level pass|warn|fail.
+
+    When the doc declares `assets_manifest` (and base_dir lets us resolve it) a ninth gate checks
+    the self-use asset layer: files exist, sha256 fresh, refs and @tokens agree.
+    """
     out = []
     shots = doc.get("shots") or []
     beats = doc.get("beats")
@@ -316,6 +621,20 @@ def gates(doc: dict) -> list:
         out.append(("warn", f"missing start_state/end_state: {missing_states}"))
     else:
         out.append(("pass", "every shot has start_state and end_state"))
+
+    # G9 asset layer (only when declared)
+    if manifest_path(doc, base_dir) is not None:
+        report = asset_report(doc, base_dir)
+        if report["ok"]:
+            linked = sum(1 for s in shots if isinstance(s, dict) and s.get("refs"))
+            out.append((
+                "pass",
+                f"asset layer: {len(report['assets'])} assets in manifest, {len(report['mapping'])} linked, "
+                f"{linked} shots with refs, sha256 fresh",
+            ))
+        else:
+            detail = "; ".join(report["errors"][:3]) + (" …" if len(report["errors"]) > 3 else "")
+            out.append(("fail", f"asset layer: {detail}"))
     return out
 
 
@@ -323,10 +642,12 @@ def total_duration(doc: dict) -> float:
     return sum(s.get("duration_sec", 0) for s in doc.get("shots", []) if isinstance(s.get("duration_sec"), (int, float)))
 
 
-def render_markdown(doc: dict) -> str:
+def render_markdown(doc: dict, base_dir="", manifest_override: str = "") -> str:
     style = doc.get("style") or {}
     audio = doc.get("audio") or {}
     shots = doc.get("shots") or []
+    report = asset_report(doc, base_dir, manifest_override) if manifest_path(doc, base_dir, manifest_override) else None
+    mapping = (report or {}).get("mapping") or {}
     lines = [f"# {doc.get('title', '')}", ""]
     if doc.get("logline"):
         lines += [f"> {doc['logline']}", ""]
@@ -357,6 +678,8 @@ def render_markdown(doc: dict) -> str:
         for lock in doc["continuity_locks"]:
             lines.append(f"| {lock.get('id','')} | {lock.get('label','')} | {lock.get('phrase','')} | {lock.get('scope','all')} |")
         lines.append("")
+    if report and report.get("mapping"):
+        lines.append(asset_markdown(doc, report))
     lines += ["## 镜头表", "", "| # | 拍 | 场景 | 景别 | 焦段 | 运镜 | 时长 | 目的 |", "|---|---|---|---|---|---|---|---|"]
     for shot in shots:
         purpose = str(shot.get("purpose", "")).replace("|", "\\|").replace("\n", " ")
@@ -386,6 +709,13 @@ def render_markdown(doc: dict) -> str:
             lines += [f"- **角色**：{'、'.join(shot['characters'])}"]
         if shot.get("props"):
             lines += [f"- **道具**：{'、'.join(shot['props'])}"]
+        if shot.get("refs"):
+            by_id = _asset_by_id(report or {})
+            refs_txt = "；".join(
+                f"@图片{mapping.get(rid, '?')} = {rid}" + (f"（{by_id[rid]['name']}）" if by_id.get(rid, {}).get("name") else "")
+                for rid in shot["refs"]
+            )
+            lines += [f"- **素材**：{refs_txt}"]
         if shot.get("start_state"):
             lines += [f"- **起点**：{shot['start_state']}"]
         lines += [f"- **动作**：{shot.get('action', '')}"]
@@ -400,10 +730,10 @@ def render_markdown(doc: dict) -> str:
             lines += [f"- **声音**：{shot['sound']}"]
         if shot.get("continuity_locks"):
             lines += [f"- **连戏锁**：{'、'.join(shot['continuity_locks'])}"]
-        lines += ["", "**生图 prompt**", "", "```text", str(shot.get("image_prompt", "")), "```", ""]
-        lines += ["**生视频 prompt**", "", "```text", str(shot.get("video_prompt", "")), "```", ""]
+        lines += ["", "**生图 prompt**", "", "```text", substitute_refs(str(shot.get("image_prompt", "")), mapping), "```", ""]
+        lines += ["**生视频 prompt**", "", "```text", substitute_refs(str(shot.get("video_prompt", "")), mapping), "```", ""]
         if shot.get("frame_prompt"):
-            lines += ["**分镜图 prompt**", "", "```text", str(shot["frame_prompt"]), "```", ""]
+            lines += ["**分镜图 prompt**", "", "```text", substitute_refs(str(shot["frame_prompt"]), mapping), "```", ""]
         if shot.get("negative_prompt"):
             lines += ["**负面词**", "", "```text", str(shot["negative_prompt"]), "```", ""]
         if shot.get("transition"):
@@ -425,7 +755,7 @@ def export_csv(doc: dict, out: Path) -> int:
         writer.writeheader()
         for shot in doc.get("shots", []):
             row = dict(shot)
-            for key in ("characters", "props", "continuity_locks"):
+            for key in ("characters", "props", "continuity_locks", "refs"):
                 if isinstance(row.get(key), list):
                     row[key] = "、".join(row[key])
             writer.writerow(row)
@@ -436,7 +766,7 @@ def _digest(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
-def libtv_args(doc: dict, project_id: str, key: str = "") -> dict:
+def libtv_args(doc: dict, project_id: str, key: str = "", base_dir="", manifest_override: str = "") -> dict:
     if not key:
         key = f"storyboard-{_digest(doc.get('title', ''), json.dumps(doc, sort_keys=True, ensure_ascii=False))}"
     return {
@@ -444,26 +774,53 @@ def libtv_args(doc: dict, project_id: str, key: str = "") -> dict:
         "nodeType": "text",
         "name": f"{doc.get('title', '分镜表')} · 分镜表",
         "idempotencyKey": key,
-        "data": {"content": render_markdown(doc)},
+        "data": {"content": render_markdown(doc, base_dir, manifest_override)},
         "x": 0,
         "y": 0,
     }
 
 
-def libtv_nodes(doc: dict, project_id: str, include_doc: bool = False) -> list:
-    """One text node per shot (plus an optional storyboard doc node), laid out in a grid."""
+def libtv_nodes(doc: dict, project_id: str, include_doc: bool = False, base_dir="", manifest_override: str = "") -> list:
+    """Canvas nodes: optional asset sheet, optional storyboard doc, then one text node per shot.
+
+    Nodes are laid out in a 3-column grid; the asset sheet sits one row above. With an assets
+    manifest every shot node lists its @图片N mapping so uploads can be checked off on the canvas.
+    """
     out = []
+    report = asset_report(doc, base_dir, manifest_override) if manifest_path(doc, base_dir, manifest_override) else None
+    mapping = (report or {}).get("mapping") or {}
+    by_id = _asset_by_id(report or {})
+    if report and mapping:
+        content = asset_markdown(doc, report)
+        out.append({
+            "projectId": project_id,
+            "nodeType": "text",
+            "name": f"{doc.get('title', '项目')} · 素材上传清单",
+            "idempotencyKey": f"assets-{_digest(content)[:8]}",
+            "data": {"content": content},
+            "x": 0,
+            "y": -560,
+        })
     if include_doc:
-        out.append(libtv_args(doc, project_id))
+        out.append(libtv_args(doc, project_id, base_dir=base_dir, manifest_override=manifest_override))
     cols = 3
     for i, shot in enumerate(doc.get("shots", [])):
         lines = [f"## {shot.get('id')} · {shot.get('shot_size')} · {shot.get('duration_sec')}s"]
         for label, key in (("场景", "scene"), ("目的", "purpose"), ("动作", "action"), ("台词", "dialogue")):
             if shot.get(key):
                 lines.append(f"- {label}：{shot[key]}")
+        if shot.get("refs"):
+            refs_txt = "；".join(
+                f"@图片{mapping.get(rid, '?')} = {rid}" + (f" {by_id[rid]['name']}" if by_id.get(rid, {}).get("name") else "")
+                for rid in shot["refs"]
+            )
+            lines.append(f"- 素材：{refs_txt}")
         if shot.get("frame_prompt"):
-            lines += ["", "**分镜图 prompt**", shot["frame_prompt"]]
-        lines += ["", "**生图 prompt**", str(shot.get("image_prompt", "")), "", "**生视频 prompt**", str(shot.get("video_prompt", ""))]
+            lines += ["", "**分镜图 prompt**", substitute_refs(shot["frame_prompt"], mapping)]
+        lines += [
+            "", "**生图 prompt**", substitute_refs(str(shot.get("image_prompt", "")), mapping),
+            "", "**生视频 prompt**", substitute_refs(str(shot.get("video_prompt", "")), mapping),
+        ]
         content = "\n".join(lines)
         out.append({
             "projectId": project_id,
@@ -498,9 +855,16 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_validate = sub.add_parser("validate", help="check a storyboard JSON")
+    p_validate = sub.add_parser("validate", help="check a storyboard JSON (structure + asset layer)")
     p_validate.add_argument("file")
     p_validate.add_argument("--json", action="store_true", help="print a JSON report")
+    p_validate.add_argument("--no-assets", action="store_true", help="skip the assets manifest checks")
+
+    p_assets = sub.add_parser("assets", help="resolve local assets: files, sha256 freshness, @图片N mapping")
+    p_assets.add_argument("file")
+    p_assets.add_argument("--manifest", default="", help="override assets_manifest path")
+    p_assets.add_argument("--json", action="store_true")
+    p_assets.add_argument("--pin", action="store_true", help="write current sha256 + updated_at back into the manifest")
 
     p_gates = sub.add_parser("gates", help="run editorial quality gates")
     p_gates.add_argument("file")
@@ -546,8 +910,40 @@ def main(argv=None) -> int:
             return 0
 
         doc = load(Path(args.file))
+        base = Path(args.file).resolve().parent
+        if args.command == "assets":
+            if args.pin:
+                pinned = pin_assets(doc, base, args.manifest)
+                print(f"pinned {pinned} asset hash(es) in {manifest_path(doc, base, args.manifest)}")
+            report = asset_report(doc, base, args.manifest)
+            if args.json:
+                write_out(json.dumps(report, ensure_ascii=False, indent=2))
+            else:
+                print(f"manifest: {report['manifest'] or '(none declared)'}")
+                by_id = _asset_by_id(report)
+                for aid, n in sorted(report["mapping"].items(), key=lambda kv: kv[1]):
+                    a = by_id.get(aid, {})
+                    if a.get("sha_ok") is True:
+                        fresh = "sha256 fresh"
+                    elif a.get("sha_ok") is False:
+                        fresh = "sha256 STALE"
+                    elif a.get("status") == "planned":
+                        fresh = "planned (no file)"
+                    else:
+                        fresh = "unpinned"
+                    shots = ",".join(report["used_by"].get(aid, []))
+                    print(f"  @图片{n}  {aid}  {a.get('type','')}  {a.get('name','')}  {a.get('file') or '—'}  [{fresh}]  used by {shots}")
+                for msg in report["warnings"]:
+                    print(f"WARN: {msg}")
+                for msg in report["errors"]:
+                    print(f"ERROR: {msg}")
+                print(f"\n{'PASS' if report['ok'] else 'FAIL'}: {len(report['mapping'])} assets linked, {len(report['assets'])} in manifest, {len(report['errors'])} error(s), {len(report['warnings'])} warning(s)")
+            return 0 if report["ok"] else 1
+
         if args.command == "validate":
             errors = validate(doc)
+            if not args.no_assets:
+                errors = errors + validate_assets(doc, base)
             if args.json:
                 payload = {"ok": not errors, "errors": errors, "shots": len(doc.get("shots", [])), "total_duration_sec": total_duration(doc)}
                 write_out(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -556,10 +952,13 @@ def main(argv=None) -> int:
                     print(f"ERROR: {error}")
             else:
                 print(f"OK: {len(doc.get('shots', []))} shots, {total_duration(doc):g}s total")
+                if not args.no_assets and manifest_path(doc, base) is not None:
+                    report = asset_report(doc, base)
+                    print(f"assets: {len(report['assets'])} in manifest, {len(report['mapping'])} linked, sha256 fresh")
             return 1 if errors else 0
 
         if args.command == "gates":
-            results = gates(doc)
+            results = gates(doc, base)
             fails = [m for lvl, m in results if lvl == "fail"]
             warns = [m for lvl, m in results if lvl == "warn"]
             if args.json:
@@ -571,7 +970,7 @@ def main(argv=None) -> int:
             return 1 if fails else 0
 
         if args.command == "render":
-            write_out(render_markdown(doc), args.out or "")
+            write_out(render_markdown(doc, base), args.out or "")
             return 0
 
         if args.command == "export-csv":
@@ -580,20 +979,21 @@ def main(argv=None) -> int:
             return 0
 
         if args.command == "libtv-args":
-            payload = libtv_args(doc, args.project_id, args.key)
+            payload = libtv_args(doc, args.project_id, args.key, base)
             write_out(json.dumps(payload, ensure_ascii=False, indent=2), args.out or "")
             return 0
 
         if args.command == "libtv-nodes":
-            payload = libtv_nodes(doc, args.project_id, include_doc=args.doc)
+            payload = libtv_nodes(doc, args.project_id, include_doc=args.doc, base_dir=base)
             write_out(json.dumps(payload, ensure_ascii=False, indent=2), args.out or "")
             return 0
 
         if args.command == "prompt":
             shot = find_shot(doc, args.shot)
+            mapping = asset_report(doc, base)["mapping"] if manifest_path(doc, base) is not None else {}
             kinds = ["image", "video", "frame", "negative"] if args.kind == "all" else [args.kind]
             for kind in kinds:
-                write_out(str(shot.get(f"{kind}_prompt", "")))
+                write_out(substitute_refs(str(shot.get(f"{kind}_prompt", "")), mapping))
             return 0
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}")

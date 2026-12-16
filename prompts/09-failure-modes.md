@@ -6,7 +6,10 @@
 
 | 症状（出片后看到的） | 最可能原因 | 改哪里 |
 |---|---|---|
-| 两镜之间人脸 / 服装变了 | 角色描述每镜重写；没挂参考图；锁定词被改词 | 用 `continuity_locks` + `lock_phrase`，逐字贴；首帧派生下一镜首帧 |
+| 两镜之间人脸 / 服装变了 | 角色描述每镜重写；没挂参考图；锁定词被改词 | 用 `continuity_locks` + `lock_phrase`，逐字贴；`refs` 挂 `A-CH1-FRONT` + `A-CH1-FACE`（`@图片N`）；首帧派生下一镜首帧 |
+| 提示词里的 `@图片2` 指到了错的人 | 上传顺序与 `@图片N` 不一致；增删素材后没重排 | 跑 `storyboard.py assets` 看编号表，按表上传；增删素材后重跑 `render` / `libtv-nodes` |
+| 素材换了但成片还是旧设定 | 换了文件没 `--pin`，旧哈希没被拦下 | `assets --pin` → `validate` / `gates` 重跑 → 重出受影响镜头 |
+| 角色近景"不像"设定图 | 只挂了正面全身，没有正脸参考 | `refs` 加 `A-CH1-FACE`（tier 2 正脸大头照），只参考锚点派生 |
 | 动作太小 / 画面像幻灯片 | 动作是抽象词（「犹豫」「悲伤」）；没写终点 | `action` 写成可见肢体动作；补 `end_state`；`video_prompt` 槽 3 给足 32% |
 | 一个镜头里塞了三个动作，模型只做一个 | 超出 motion budget | 一镜只留一个主运镜 + 一个主动作，其他拆镜 |
 | 运镜乱 / 抖动 | 同时写了两个运镜；固定机位没写 `locked` | 删掉多余运镜；固定镜写 `locked` 或 `固定` |
@@ -36,6 +39,8 @@
 ## 辅助命令
 
 ```bash
-python3 scripts/storyboard.py gates   <file>     # 结构 / 拍覆盖 / 锁 / 节奏 / 台词预算
-python3 scripts/storyboard.py prompt  <file> S04 --kind all
+python3 scripts/storyboard.py validate <file>           # 结构 + 资产层（文件 / sha256 / refs）
+python3 scripts/storyboard.py gates    <file>           # 拍覆盖 / 锁 / 节奏 / 台词预算 / 资产层
+python3 scripts/storyboard.py assets   <file>           # @图片N 映射 + 过期检查
+python3 scripts/storyboard.py prompt   <file> S04 --kind all   # 输出已替换成 @图片N 的提示词
 ```

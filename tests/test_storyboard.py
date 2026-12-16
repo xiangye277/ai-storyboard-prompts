@@ -5,6 +5,7 @@ import copy
 import csv
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -193,6 +194,170 @@ class UpstreamFeatureTests(unittest.TestCase):
         self.assertIn("## 拍（节拍覆盖）", md)
         self.assertIn("**分镜图 prompt**", md)
         self.assertIn("LOCK-WHITEROBE", md)
+
+
+
+class AssetLayerTests(unittest.TestCase):
+    """v1.2 self-use asset layer: manifest, refs, @tokens, sha256 staleness, canvas nodes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        shutil.copytree(ROOT / "assets", self.dir / "assets")
+        (self.dir / "examples").mkdir()
+        shutil.copy2(EXAMPLE, self.dir / "examples" / "zhulin-yeyu.json")
+        self.storyboard = self.dir / "examples" / "zhulin-yeyu.json"
+        self.doc = sb.load(self.storyboard)
+        self.base = self.storyboard.parent
+        self.manifest_file = self.dir / "assets" / "zhulin-yeyu" / "assets.json"
+
+    def manifest(self):
+        return json.loads(self.manifest_file.read_text(encoding="utf-8"))
+
+    def write_manifest(self, data):
+        self.manifest_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+
+    def test_example_is_v12_and_has_assets(self):
+        self.assertEqual(self.doc["version"], "1.2")
+        self.assertEqual(self.doc["assets_manifest"], "../assets/zhulin-yeyu/assets.json")
+        self.assertEqual(len(self.doc["shots"][0]["refs"]), 4)
+        self.assertEqual(self.doc["characters"][0]["asset"], "A-CH1-FRONT")
+
+    def test_report_ok_and_mapping_order(self):
+        report = sb.asset_report(self.doc, self.base)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(
+            report["mapping"],
+            {"A-L1-WIDE": 1, "A-CH1-FRONT": 2, "A-CH2-FRONT": 3, "A-P1-LAMP": 4, "A-CH1-FACE": 5},
+        )
+        self.assertTrue(all(a["sha_ok"] is True for a in report["assets"] if a["status"] == "ready"))
+        self.assertEqual(report["used_by"]["A-CH1-FACE"], ["S04"])
+        self.assertEqual(report["unused"], [])
+
+    def test_validate_cli_checks_assets(self):
+        res = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("assets: 5 in manifest, 5 linked, sha256 fresh", res.stdout)
+        res2 = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard), "--no-assets"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res2.returncode, 0)
+        self.assertNotIn("assets:", res2.stdout)
+
+    def test_stale_asset_is_detected_then_pin_fixes(self):
+        png = self.dir / "assets" / "zhulin-yeyu" / "CH1-front.png"
+        png.write_bytes(png.read_bytes() + b"\0")
+        report = sb.asset_report(self.doc, self.base)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("STALE" in e and "A-CH1-FRONT" in e for e in report["errors"]), report["errors"])
+        fails = [m for lvl, m in sb.gates(self.doc, self.base) if lvl == "fail"]
+        self.assertTrue(any("asset layer" in m for m in fails), fails)
+        res = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("STALE", res.stdout)
+        pinned = sb.pin_assets(self.doc, self.base)
+        self.assertEqual(pinned, 5)
+        report2 = sb.asset_report(self.doc, self.base)
+        self.assertTrue(report2["ok"], report2["errors"])
+        self.assertEqual(self.manifest()["assets"][1]["status"], "ready")
+
+    def test_unknown_ref_and_unlisted_token(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["refs"].append("A-NOPE")
+        doc["shots"][1]["refs"] = ["A-CH1-FRONT"]  # drops A-P1-LAMP while prompt still mentions it
+        errors = sb.validate_assets(doc, self.base)
+        self.assertTrue(any("unknown asset A-NOPE" in e for e in errors), errors)
+        self.assertTrue(any("prompt token @A-P1-LAMP is not listed in refs" in e for e in errors), errors)
+
+    def test_refs_must_be_strings(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["refs"] = [1]
+        self.assertTrue(any("refs must be an array" in e for e in sb.validate(doc)))
+
+    def test_planned_asset_referenced_fails(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["refs"].append("A-PLANNED")
+        manifest = self.manifest()
+        manifest["assets"].append({"id": "A-PLANNED", "type": "prop", "name": "还没出的图", "status": "planned"})
+        self.write_manifest(manifest)
+        doc["shots"][0]["frame_prompt"] += " @A-PLANNED"
+        errors = sb.asset_report(doc, self.base)["errors"]
+        self.assertTrue(any("status is planned" in e for e in errors), errors)
+
+    def test_missing_file_and_bad_parent_and_lock_phrase(self):
+        manifest = self.manifest()
+        manifest["assets"][0]["file"] = "nope.png"
+        manifest["assets"][2]["parent"] = "A-GHOST"
+        manifest["assets"][1]["lock_phrase"] = "a totally different outfit"
+        self.write_manifest(manifest)
+        errors = sb.asset_report(self.doc, self.base)["errors"]
+        self.assertTrue(any("file not found: nope.png" in e for e in errors), errors)
+        self.assertTrue(any("parent 'A-GHOST' is not an asset id" in e for e in errors), errors)
+        self.assertTrue(any("lock_phrase differs from CH1.lock_phrase" in e for e in errors), errors)
+
+    def test_parent_loop_detected(self):
+        manifest = self.manifest()
+        manifest["assets"][1]["parent"] = "A-CH1-FACE"  # FACE -> FRONT -> FACE
+        self.write_manifest(manifest)
+        errors = sb.asset_report(self.doc, self.base)["errors"]
+        self.assertTrue(any("parent chain loops" in e for e in errors), errors)
+
+    def test_gates_has_nine_checks_with_assets(self):
+        results = sb.gates(self.doc, self.base)
+        self.assertEqual(len(results), 9)
+        self.assertTrue(any("asset layer" in m and lvl == "pass" for lvl, m in results))
+
+    def test_render_asset_sheet_and_token_substitution(self):
+        md = sb.render_markdown(self.doc, self.base)
+        self.assertIn("## 素材上传清单", md)
+        self.assertIn("| @图片1 | A-L1-WIDE | location |", md)
+        self.assertIn("| @图片5 | A-CH1-FACE | character |", md)
+        self.assertNotIn("@A-", md)
+        self.assertIn("@图片2", md)
+        self.assertIn("### 素材 prompt（重新生成 / 补图时用）", md)
+        self.assertIn("- **素材**：@图片1 = A-L1-WIDE", md)
+
+    def test_libtv_nodes_include_asset_sheet(self):
+        nodes = sb.libtv_nodes(self.doc, "a" * 32, include_doc=True, base_dir=self.base)
+        self.assertEqual(len(nodes), 7)  # asset sheet + doc + 5 shots
+        self.assertIn("素材上传清单", nodes[0]["name"])
+        self.assertEqual((nodes[0]["x"], nodes[0]["y"]), (0, -560))
+        self.assertTrue(nodes[0]["idempotencyKey"].startswith("assets-"))
+        self.assertIn("@图片1 = A-L1-WIDE", nodes[2]["data"]["content"])
+        self.assertIn("@图片1", nodes[2]["data"]["content"])
+        self.assertNotIn("@A-", nodes[2]["data"]["content"])
+
+    def test_assets_cli_json_and_pin(self):
+        res = subprocess.run([sys.executable, str(SCRIPT), "assets", str(self.storyboard), "--json"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["mapping"]["A-CH1-FRONT"], 2)
+        png = self.dir / "assets" / "zhulin-yeyu" / "P1-lantern.png"
+        png.write_bytes(png.read_bytes() + b"\0")
+        bad = subprocess.run([sys.executable, str(SCRIPT), "assets", str(self.storyboard)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("STALE", bad.stdout)
+        pin = subprocess.run([sys.executable, str(SCRIPT), "assets", str(self.storyboard), "--pin"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(pin.returncode, 0, pin.stdout + pin.stderr)
+        self.assertIn("pinned 5 asset hash(es)", pin.stdout)
+        self.assertIn("PASS", pin.stdout)
+
+    def test_prompt_cli_substitutes_tokens(self):
+        res = subprocess.run([sys.executable, str(SCRIPT), "prompt", str(self.storyboard), "S04", "--kind", "video"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("@图片2 as the white-robed swordsman", res.stdout)
+        self.assertIn("@图片5 for his facial likeness", res.stdout)
+        self.assertNotIn("@A-", res.stdout)
+
+    def test_manifest_missing_is_an_error(self):
+        self.manifest_file.unlink()
+        report = sb.asset_report(self.doc, self.base)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("assets manifest not found" in e for e in report["errors"]))
+        res = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,8 @@
 
 本仓 `storyboard.json` 里用 `target_model` 声明提示：`generic` / `seedance-2.5` / `seedance-2.0` / `kling-4.5` / `kling-4.0` / `minimax-h3` / `magi-2` / `wan-3.0`。`prompt_language` 决定提示词语种（`en` 或 `zh`）。
 
+> 素材点名：分镜里统一写 `@A-素材ID`（自用资产层，见 [`12-asset-layer.md`](12-asset-layer.md)）；`render` / `libtv-nodes` / `prompt` 会按首次引用顺序换成 `@图片N`。Kling 的 `@ImageN`、Wan 的 `图1` 等方言，把输出里的 `@图片N` 按本表对应替换（或加一层后处理）。
+
 ## 一张表
 
 | 模型 | 单段时长口径 | 提示词语种 | 素材点名 | 台词写法 | 备注 |

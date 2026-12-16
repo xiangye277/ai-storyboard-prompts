@@ -4,6 +4,11 @@
 
 跨镜不穿帮的本质是：**能被文字锁住的静态外观，就逐字锁住；锁不住的，靠参考图锁。**
 
+两把锁分工（v1.2）：
+- **文字锁** = `continuity_locks[].phrase` + `characters[].lock_phrase`（逐字进提示词，`gates` G4 强制）。
+- **参考图锁** = 自用资产层：`shots[].refs[]` + prompt 里的 `@A-...`（渲染成 `@图片N`），资产定义在 `assets/<项目>/assets.json`，见 [`12-asset-layer.md`](12-asset-layer.md)。
+- 脸型、神态这类"写不准"的东西，归参考图锁：角色正面全身锚点 + 正脸大头照，别指望形容词。
+
 ## 什么时候加锁
 
 只锁「跨多镜反复出现、一旦画偏就穿帮」的静态核心外观：
@@ -68,7 +73,7 @@
 **可以豁免**（和 drama-skills 规则一致）：
 
 - 该镜已经挂了**锁住同样外观的参考图 / 起始帧**（图生视频时静态外观由参考图承载，prompt 不必重复堆砌）。
-  本仓里的表达方式：把该镜的 `continuity_locks` 去掉该锁 id，并在 `notes` 写「起始帧已锁」。
+  本仓里的表达方式：把该镜的 `continuity_locks` 去掉该锁 id，并在 `notes` 写「起始帧已锁」；参考图在 `shots[].refs` 里挂对应素材 id（如 `A-CH1-FRONT`），prompt 里写 `@A-CH1-FRONT`。
   `gates` 只对 `continuity_locks` 里列出的锁（或 `scope=all`）要求字面出现。
 
 ## 延迟生效 / 状态变化

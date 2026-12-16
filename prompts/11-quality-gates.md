@@ -1,15 +1,16 @@
 # 质量门与镜头表节奏（可执行的 editorial gates）
 
-> 来自 `zenstory-ai/drama-skills` 的 `shot-craft.md` 与 `shuohao-skills` 的 `novel-storyboard` 18 道质量门的精简版，本仓用 `storyboard.py gates` 实现其中可机械检查的 8 条。
+> 来自 `zenstory-ai/drama-skills` 的 `shot-craft.md` 与 `shuohao-skills` 的 `novel-storyboard` 18 道质量门的精简版，本仓用 `storyboard.py gates` 实现其中可机械检查的 9 条（第 9 条查自用资产层，仅当分镜声明了 `assets_manifest` 时生效）。
 
 ## 为什么要有 gates
 
 分镜 JSON 能 `validate` 通过，只能说明格式对；`gates` 检查的是**创作上的硬伤**：
-节拍漏了、锁定词丢了、台词装不下、景别三连同框。每条 gate 都是确定性的，能跑 CI。
+节拍漏了、锁定词丢了、台词装不下、景别三连同框、资产过期。每条 gate 都是确定性的，能跑 CI。
 
 ```bash
 python3 scripts/storyboard.py gates examples/zhulin-yeyu.json
 python3 scripts/storyboard.py gates examples/zhulin-yeyu.json --json
+python3 scripts/storyboard.py assets examples/zhulin-yeyu.json   # 资产层细查（@图片N 映射 / 文件 / sha256）
 ```
 
 | # | 门 | 级别 | 规则 |
@@ -22,6 +23,7 @@ python3 scripts/storyboard.py gates examples/zhulin-yeyu.json --json
 | G6 | 台词预算 | fail | `len(dialogue) ≤ duration_sec * 5`（中文 4–5 字/秒） |
 | G7 | 空泛词 | warn | prompt 里不出现 `masterpiece` / `8K` / `hyperrealistic` / `ultra detailed` |
 | G8 | 起止状态 | warn | 每镜都有 `start_state` 和 `end_state` |
+| G9 | 自用资产层 | fail | 声明 `assets_manifest` 时：清单可读、每项素材 id 唯一/类型合法、`ready` 素材文件存在且 sha256 与钉定值一致（否则 `STALE`）、镜头 `refs` 都指向已存在且非 `planned`/`rejected` 的素材、prompt 里的 `@id` 都已列进 `refs`、`owner` 的 `lock_phrase` 与注册表一致 |
 
 ## 背景规则（写在提示词里的创作规范）
 
@@ -65,4 +67,5 @@ python3 scripts/storyboard.py gates examples/zhulin-yeyu.json --json
 | drama-skills `CON-07` 连戏锁锁定词 | G4 |
 | shuohao `第 3 道` 每切 2–5s | G1/G6 与镜头时长（审核可人工确认 2–15s 内节奏） |
 | shuohao `第 4 道` 台词装进分镜 | G6 |
-| shuohao `第 14 道` 视频提示词不含角色名 | 未自动查（H3 / Seedance 规则，见 `08-model-adapters.md`） |
+| shuohao `第 14 道` 视频提示词不含角色名 | 未自动查（H3 / Seedance 规则，见 `10-model-adapters.md`） |
+| 本仓自用资产层 | G9（文件 / sha256 过期 / refs / `@token`） |

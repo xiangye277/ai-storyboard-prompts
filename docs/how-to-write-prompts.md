@@ -1,8 +1,8 @@
 # 写 prompt 的速查表
 
-> 配套阅读：[`prompts/05-continuity-locks.md`](../prompts/05-continuity-locks.md)（连戏锁）、[`prompts/06-slot-order.md`](../prompts/06-slot-order.md)（9 槽 / 7 槽）、[`prompts/08-model-adapters.md`](../prompts/08-model-adapters.md)（模型语法）。
+> 配套阅读：[`prompts/07-continuity-locks.md`](../prompts/07-continuity-locks.md)（连戏锁）、[`prompts/08-slot-order.md`](../prompts/08-slot-order.md)（9 槽 / 7 槽）、[`prompts/10-model-adapters.md`](../prompts/10-model-adapters.md)（模型语法）、[`prompts/12-asset-layer.md`](../prompts/12-asset-layer.md)（自用资产 / `@图片N`）。
 
-配套 `prompts/02-shot-to-image-prompt.md` 与 `03-shot-to-video-prompt.md`。查词、避坑用。
+配套 `prompts/04-shot-to-image-prompt.md` 与 `prompts/05-shot-to-video-prompt.md`。查词、避坑用。
 
 ## 景别（中 / 英）
 
@@ -77,5 +77,6 @@ modern clothing, text watermark, deformed hands, extra fingers, overexposed, blu
 
 ```bash
 python3 scripts/storyboard.py validate examples/zhulin-yeyu.json --json
-python3 scripts/storyboard.py prompt examples/zhulin-yeyu.json S01 --kind all
+python3 scripts/storyboard.py assets   examples/zhulin-yeyu.json
+python3 scripts/storyboard.py prompt   examples/zhulin-yeyu.json S01 --kind all
 ```

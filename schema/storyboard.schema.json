@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/xiangye277/ai-storyboard-prompts/schema/storyboard.schema.json",
   "title": "AI Storyboard",
-  "description": "A prompt-ready storyboard: one JSON file drives still-image prompts, video prompts, a shot list and continuity locks. v1.1 adds optional continuity locks, characters/props, blocking, lens/lighting/composition, beats and model hints.",
+  "description": "A prompt-ready storyboard: one JSON file drives still-image prompts, video prompts, a shot list, continuity locks and a self-use asset layer. v1.1 added continuity locks, characters/props, blocking, lens/lighting/composition, beats and model hints. v1.2 adds the asset layer (assets_manifest, shots[].refs, registry asset ids) and @ASSET-ID reference tokens.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -14,7 +14,12 @@
   "properties": {
     "version": {
       "type": "string",
-      "description": "Schema version this file targets, e.g. \"1.1\"."
+      "description": "Schema version this file targets, e.g. \"1.2\"."
+    },
+    "assets_manifest": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path (relative to this storyboard file) of the self-use asset manifest, e.g. '../assets/zhulin-yeyu/assets.json'. See prompts/12-asset-layer.md."
     },
     "title": {
       "type": "string",
@@ -119,6 +124,10 @@
           },
           "voice": {
             "type": "string"
+          },
+          "asset": {
+            "type": "string",
+            "description": "Asset id in the manifest (e.g. 'A-CH1-FRONT'); the matching shot refs list it and prompts point at it with @A-CH1-FRONT."
           }
         }
       }
@@ -144,6 +153,10 @@
           },
           "state": {
             "type": "string"
+          },
+          "asset": {
+            "type": "string",
+            "description": "Asset id in the manifest (e.g. 'A-CH1-FRONT'); the matching shot refs list it and prompts point at it with @A-CH1-FRONT."
           }
         }
       }
@@ -176,6 +189,10 @@
               "type": "string"
             },
             "description": "Fixed set elements listed left-to-right for a given camera side."
+          },
+          "asset": {
+            "type": "string",
+            "description": "Asset id in the manifest (e.g. 'A-CH1-FRONT'); the matching shot refs list it and prompts point at it with @A-CH1-FRONT."
           }
         }
       }
@@ -340,6 +357,14 @@
               "type": "string"
             }
           },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_-]*$"
+            },
+            "description": "Asset ids used by this shot, in upload order. Render substitutes @ASSET-ID tokens in prompts with @图片N by first-use order."
+          },
           "purpose": {
             "type": "string",
             "description": "Story function: what the audience newly learns or what changes."
@@ -407,5 +432,5 @@
       }
     }
   },
-  "x-schema-version": "1.1.0"
+  "x-schema-version": "1.2"
 }
