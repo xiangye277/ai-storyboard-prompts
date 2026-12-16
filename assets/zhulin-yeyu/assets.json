@@ -1,7 +1,7 @@
 {
   "schema": "storyboard-assets/1.0",
   "project": "竹林夜雨",
-  "note": "自用资产清单。本目录 PNG 是程序生成的占位卡；换成你自己的生成图（或 LibTV 出图）后运行 `python3 scripts/storyboard.py assets examples/zhulin-yeyu.json --pin` 重新钉哈希，被改动却未重新 pin 的素材会让 validate / gates 报 STALE。",
+  "note": "自用资产清单。设定表结构：角色 = 正脸 + 全身锚点（多套造型用 variant 区分）；道具 = 三视图；场景 = 锚点（不同光照用 variant）。本目录 PNG 是程序生成的占位卡；换成你自己的生成图（或 LibTV 出图）后运行 `python3 scripts/storyboard.py assets examples/zhulin-yeyu.json --pin` 重新钉哈希。",
   "updated_at": "2026-12-17",
   "assets": [
     {
@@ -17,7 +17,9 @@
       "status": "ready",
       "updated_at": "2026-12-17",
       "sha256": "73938e564d7893e728f0fb25bc57f2b6089d4fd4907da4028e571f23a4560cd9",
-      "bytes": 108939
+      "bytes": 108939,
+      "label": "雨夜竹林",
+      "variant": "lighting:rain-night"
     },
     {
       "id": "A-CH1-FRONT",
@@ -34,7 +36,9 @@
       "status": "ready",
       "updated_at": "2026-12-17",
       "sha256": "794ff2b686127c52f1fe34a1393c9abad27b96528261de86357392014b505dba",
-      "bytes": 52590
+      "bytes": 52590,
+      "label": "白衣剑客·白袍",
+      "variant": "outfit:white-robe"
     },
     {
       "id": "A-CH1-FACE",
@@ -51,7 +55,9 @@
       "status": "ready",
       "updated_at": "2026-12-17",
       "sha256": "dddb91b4d997674c403d6d738f9c6a9abfcf53566093a7cd4adc52c21961777c",
-      "bytes": 34900
+      "bytes": 34900,
+      "label": "白衣剑客·正脸",
+      "variant": "outfit:white-robe"
     },
     {
       "id": "A-CH2-FRONT",
@@ -68,7 +74,9 @@
       "status": "ready",
       "updated_at": "2026-12-17",
       "sha256": "e65c205dc47c947dafa9838597e3f348442c1011a60efa4b95f3b050bfe1ce76",
-      "bytes": 50575
+      "bytes": 50575,
+      "label": "黑衣刺客·斗篷",
+      "variant": "outfit:black-cloak"
     },
     {
       "id": "A-P1-LAMP",
@@ -83,7 +91,27 @@
       "status": "ready",
       "updated_at": "2026-12-17",
       "sha256": "199e7506193e3387d29f0ae13ebce91462734f07f23db9170258be0613687093",
-      "bytes": 73127
+      "bytes": 73127,
+      "label": "孤灯",
+      "variant": "lighting:rain-night"
+    },
+    {
+      "id": "A-CH2-FACE",
+      "type": "character",
+      "name": "黑衣刺客 · 斗笠下正脸",
+      "label": "黑衣刺客·斗笠下",
+      "variant": "outfit:black-cloak",
+      "owner": "CH2",
+      "file": "CH2-face.png",
+      "lock_phrase": "fitted black cloak and a curved short blade",
+      "view": "face",
+      "tier": 2,
+      "parent": "A-CH2-FRONT",
+      "prompt": "Derived from anchor A-CH2-FRONT: same assassin, close front view under a wide conical bamboo hat, upper face hidden in brim shadow, only the lower face and jaw visible in cold rain fill, fitted black cloak collar, deep teal-black background, 85mm portrait, shallow depth of field, no text",
+      "note": "斗笠压眉、几乎不露脸：只用于脸型/下颌与光影参考，不许改设定露全脸。",
+      "status": "ready",
+      "updated_at": "2026-12-17",
+      "sha256": "b740f4fa7d98658e68ead65727b01cb6572b60775439cbb428759a63db4a02ab"
     }
   ]
 }

@@ -78,5 +78,6 @@ modern clothing, text watermark, deformed hands, extra fingers, overexposed, blu
 ```bash
 python3 scripts/storyboard.py validate examples/zhulin-yeyu.json --json
 python3 scripts/storyboard.py assets   examples/zhulin-yeyu.json
+python3 scripts/storyboard.py canvas-plan examples/zhulin-yeyu.json --project-id <uuid>
 python3 scripts/storyboard.py prompt   examples/zhulin-yeyu.json S01 --kind all
 ```

@@ -1,5 +1,5 @@
 {
-  "version": "1.2",
+  "version": "1.3",
   "assets_manifest": "../assets/zhulin-yeyu/assets.json",
   "title": "竹林夜雨",
   "logline": "雨夜竹林，白衣剑客与黑衣刺客隔灯对峙——一滴水落地之间，胜负已分。",
@@ -295,15 +295,16 @@
         "LOCK-LANTERN"
       ],
       "image_prompt": "Slow-motion close shot of the white-robed swordsman in white linen robe with a wide sash, black hair tied high leaning back to dodge a curved blade inches from his throat, the assassin's fitted black cloak and a curved short blade at frame-left, wide sleeve sweeping through rain droplets, bamboo leaves swirling in foreground, a single warm paper lantern glowing behind, fine suspended water particles, cinematic, 16:9",
-      "video_prompt": "Slow motion, camera arcs halfway around the swordsman in white linen robe with a wide sash, black hair tied high bending backward as the blade of the assassin in fitted black cloak and a curved short blade passes within inches of his face, sleeve fabric and rain droplets suspended in air, bamboo leaves spin past the lens, a single warm paper lantern blurred behind, shallow depth of field, 240fps feel, 5 seconds, no cuts. Reference images: @A-CH1-FRONT as the white-robed swordsman, @A-CH1-FACE for his facial likeness, @A-CH2-FRONT as the black-clad assassin.",
-      "frame_prompt": "近景慢动作，白衣剑客后仰贴着一把弯刃避过，袖口和雨滴悬停在半空，几片竹叶掠过前景，背景是虚化的暖黄孤灯。参考 @A-CH1-FRONT 白衣剑客、@A-CH1-FACE 白衣剑客的脸、@A-CH2-FRONT 黑衣刺客。",
+      "video_prompt": "Slow motion, camera arcs halfway around the swordsman in white linen robe with a wide sash, black hair tied high bending backward as the blade of the assassin in fitted black cloak and a curved short blade passes within inches of his face, sleeve fabric and rain droplets suspended in air, bamboo leaves spin past the lens, a single warm paper lantern blurred behind, shallow depth of field, 240fps feel, 5 seconds, no cuts. Reference images: @A-CH1-FRONT as the white-robed swordsman, @A-CH1-FACE for his facial likeness, @A-CH2-FRONT as the black-clad assassin, @A-CH2-FACE for his shadowed lower face.",
+      "frame_prompt": "近景慢动作，白衣剑客后仰贴着一把弯刃避过，袖口和雨滴悬停在半空，几片竹叶掠过前景，背景是虚化的暖黄孤灯。参考 @A-CH1-FRONT 白衣剑客、@A-CH1-FACE 白衣剑客的脸、@A-CH2-FRONT 黑衣刺客、@A-CH2-FACE 黑衣刺客的脸。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
       "transition": "cut",
       "notes": "全片最贵的动作镜头；注意袖口、雨滴、竹叶三层运动。",
       "refs": [
         "A-CH1-FRONT",
         "A-CH1-FACE",
-        "A-CH2-FRONT"
+        "A-CH2-FRONT",
+        "A-CH2-FACE"
       ]
     },
     {

@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.3.0 — 2026-12-17
+
+学自 5 张外部 AI 画布截图（`docs/canvas-teardown.md`）：参考区打组 / 扇出连线 / 资产设定表 / 错误卡重试 / 工具栏动作。
+
+### 资产层 v1.3（设定表）
+- 清单新增可选字段：`label`（画布/资产库短标签，如 `白衣剑客·白袍`）、`variant`（变体键 `outfit:*` / `lighting:*` / `age:*`）、`sheet_views`（一张图同框多视角，如 `["front","side","back"]`）；`view` 收敛为允许表并校验 `sheet_views` 取值
+- 素材上传清单新增「标签·造型」列；素材 prompt 元信息显示 `variant` 与 `sheet: front+side+back`
+- **覆盖检查**（警告不阻断）：跨 ≥2 镜的角色无 `face`/`portrait` → 近景会飘；无全身锚点 → 另一条警告；跨 ≥2 镜的场景无 `scene_wide`/`scene` → 警告
+- 注册表 `characters[]/props[]/locations[]` 的 `asset` 字段现在会校验是否存在于清单（未知 id 报错）
+- 示例新增 `A-CH2-FACE`（黑衣刺客 · 斗笠下正脸，tier 2，parent `A-CH2-FRONT`，占位 PNG `CH2-face.png`）；S04 `refs` 与提示词补 `@A-CH2-FACE` → 渲染为 `@图片6`；全部示例素材补 `label` / `variant`
+
+### 新命令 `canvas-plan`
+- 输出 `storyboard-canvas-plan/1.0`：`zones`（参考素材区 / 清单与分镜表 / 生成列）、`groups`、`referenceCards`（`@图片N`、`label`、`variant`、`views`、`wiredTo`、坐标）、`nodes`（可 `create_node`）、`edges`（每个 `(assetId, shotId)` 一条，带 `via: @图片N`）、`actions`（打组 / 保存到资产 / 创建副本 / 创建为Skill / 重试）、`retry`（外部画布日文错误原文 + 处理规则）、`checklist`
+- 修掉 `libtv-nodes --doc` 分镜表与 `S01` 在 `(0,0)` 重叠：分镜表移到 `(420,-560)`；`canvas-plan` 里板统一到 `y=-1120`
+
+### 文档 / prompt
+- 新增 `docs/canvas-teardown.md`：5 张外部画布截图拆解（三区结构、扇出连线、卡片解剖、可读错误原文与 `重试`、`保存到资产 / 创建副本 / 打组 / 栈叠 / 添加到Chat / 创建为Skill`、资产设定表 19 张图卡的构成、明确不臆造清单）
+- `prompts/03-canvas-master.md`：新增「画布分区与连线」「资产设定表」「卡片解剖与命名」「画布动作」「批量变体纪律」；Step 0/2 接入 `canvas-plan`
+- `prompts/12-asset-layer.md`：新增 §3.5 设定表（角色正脸 + 多套造型三视图、道具三视图、场景光照变体、年龄变体）+ 覆盖检查说明
+- `prompts/06-continuity-check.md`：资产层检查第 5 条「设定表齐全」
+- schema / 模板 / 示例版本升到 v1.3；CI 增加 `assets` + `libtv-nodes` + `canvas-plan` smoke；测试 35 → 42
+
 ## v1.2.0 — 2026-12-17
 
 自用资产层 + 三段大师 prompt。

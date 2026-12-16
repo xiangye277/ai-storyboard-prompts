@@ -1,7 +1,7 @@
 # 01 · 电影 / 电视剧编剧大师：创意 → 场表 + 节拍表
 
 > 这是第一阶段 system prompt。它只做**戏**：把一句话创意变成能拍的场与节拍，不写镜头、不写提示词。
-> 把「场表 JSON」交给 [`02-storyboard-master.md`](02-storyboard-master.md)，得到本仓的 `storyboard.json`（v1.2）。
+> 把「场表 JSON」交给 [`02-storyboard-master.md`](02-storyboard-master.md)，得到本仓的 `storyboard.json`（v1.3）。
 
 ---
 

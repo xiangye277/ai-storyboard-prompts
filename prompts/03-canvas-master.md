@@ -19,11 +19,12 @@
 
 ```text
 MCP: get_capabilities / doctor / list_projects / read_project
-本地: storyboard.py validate / gates / assets / libtv-nodes
+本地: storyboard.py validate / gates / assets / canvas-plan
 ```
 
 - 确认 `projectId`、账号积分、可用模型；确认素材编号表（`@图片1..N`）。
 - 输出一份开工单：项目、镜头数、素材数、模型、预计积分、验收标准。
+- `canvas-plan` 先出布局草案：参考区（左）→ 每镜生成节点（右）→ 连线（`edges`）→ 画布动作（`actions`）。
 
 ### Step 1 · 资产（先出锚点，再派生）
 
@@ -38,17 +39,20 @@ MCP: get_capabilities / doctor / list_projects / read_project
 
 ```bash
 python3 scripts/storyboard.py gates examples/zhulin-yeyu.json
+python3 scripts/storyboard.py canvas-plan examples/zhulin-yeyu.json \
+    --project-id <uuid> -o plan.json
 python3 scripts/storyboard.py libtv-nodes examples/zhulin-yeyu.json \
     --project-id <uuid> --doc -o nodes.json
 ```
 
-`libtv-nodes` 输出的每个对象就是一次 `create_node` 的参数（`nodeType: "text"`）：
+`canvas-plan` 把「参考素材区 → 生成列」的布局一次算好（分区坐标、参考卡位置、`edges` 连线、`groups`、`actions`、`retry`）；`libtv-nodes` 输出的每个对象就是一次 `create_node` 的参数（`nodeType: "text"`）：
 
-| 节点 | 位置 | 内容 |
+| 节点 | 位置（canvas-plan） | 内容 |
 |---|---|---|
-| `素材上传清单` | `(0, -560)` | `@图片N` → 素材 id → 文件 → 用于镜头；附素材 prompt |
-| `分镜表`（`--doc`） | `(0, 0)` | 整份 Markdown（角色 / 连戏锁 / 素材表 / 镜头表 / 每镜 prompt） |
-| `S01 · 大远景` … | 3 列网格 `(i%3*420, i//3*560)` | 该镜场景/目的/动作/素材映射/分镜图 prompt/生图 prompt/生视频 prompt |
+| `素材上传清单` | `(0, -1120)` | `@图片N` → 素材 id → 标签·造型 → 文件 → 用于镜头；附素材 prompt |
+| `分镜表`（`--doc`） | `(420, -1120)` | 整份 Markdown（角色 / 连戏锁 / 素材表 / 镜头表 / 每镜 prompt） |
+| `S01 · 大远景` … | 3 列网格 `(i%3*420, i//3*560)`，从 `(0, 0)` 起 | 该镜场景/目的/动作/素材映射/分镜图 prompt/生图 prompt/生视频 prompt |
+| 参考卡（`referenceCards`） | 左区 2 列 `(-1260 + 列*420, 行*560)` | 每个资产一张；`wiredTo` 列出它要连到的镜头 |
 
 - 幂等：`idempotencyKey` 是内容哈希（`shot-{id}-{hash}`、`assets-{hash}`、`storyboard-{hash}`）。内容没变，重推不会建重复节点；内容变了才建新节点。
 - 删旧节点：`delete_node` 有时返回 `BROWSER_HANDOFF_INVALID`（焦点丢失）但节点其实已删——用 `read_node` 复查，得到 `NODE_NOT_FOUND` 即成功，别盲目重删。
@@ -86,10 +90,57 @@ MCP: export_readiness → export_video
 - 导出前核对：每镜都有关键帧/视频、素材编号一致、时长与拍表一致、字幕文字无错、画幅统一。
 - 成片后把最终关键帧回写 `assets/` 并 `--pin`，让仓库与画布保持同一版真相。
 
+## 画布分区与连线（学自 2026-12 外部画布，详见 `docs/canvas-teardown.md`）
+
+真实在用的参考画布长这样：**左边参考素材打组、顶上清单/提示词卡、右边每镜一列的生成节点、参考卡到生成节点扇出连线**。照着摆，别摆成散沙。
+
+### 三区
+
+1. **参考素材区（左，打组）**：每个资产一张卡，按 `@图片N` 顺序排 2 列；同类相邻（正脸 / 同一角色多套造型 / 道具 / 场景）；组右缘 `+` 就是本仓 `assets.json` 加一条。
+2. **板（顶）**：`素材上传清单` + `分镜表`；一屏能看到「这镜用哪几张图、prompt 是什么」。
+3. **生成列（右，3 列网格）**：每镜一个节点；生成结果放该节点右侧或同列下面；下游镜头可把上游结果当参考（链式）。
+
+### 连线 = `refs`
+
+- 每个 `shots[].refs[]` 元素画一条线到该镜节点（`canvas-plan.edges`，带 `via: @图片N`）。
+- 连线是给人读的依赖图：一张参考连到哪几镜、一镜吃哪几张，不应靠记忆。
+- 增删素材后重跑 `canvas-plan`，别手工补线。
+
+### 资产设定表（参考区摆什么）
+
+| 类型 | 一套完整设定 | 字段 |
+|---|---|---|
+| 角色 | **1 张正脸**（认脸）+ **N 套造型全身三视图**（正面/侧面/背面同框）；换装 = 再加一张造型卡；年龄/时期变体另开一张 | `owner` 同角色、`view: face` / `front_full`、`variant: outfit:black-jacket`、`sheet_views: ["front","side","back"]`、`label` |
+| 道具 | 白底三视图一张（正/侧/背同框），少用文字描述道具 | `type: prop`、`view: three_view` |
+| 场景 | 锚点 1 张 + 2–5 张光照/朝向变体（日/夜、冷/暖、内/外） | `type: location`、`variant: lighting:rain-night` |
+| 说明 | 参考区最前面一张小文字卡写规则 | `素材上传清单` 节点 |
+
+- `label` 是画布/资产库里的短名（`白衣剑客·白袍`、`黑衣刺客·斗笠下`）；`variant` 是机器读的变体键。
+- 角色跨 ≥2 镜却缺正脸或全身锚点，`storyboard.py assets` 会报 `coverage:` 警告 —— 先把设定表补齐。
+
+### 卡片解剖与命名
+
+- 节点标题 = 动作（每镜 `S01 · 大远景`，或在生成器里就是提示词标题）；缩略图 = 该镜关键帧；时长角标 = `duration_sec`。
+- 失败是**卡片**不是弹窗：正文放错误原文，按钮 `重试`；先读文案再决定是否重试（外部画布原文：`動画を生成できません。今回の生成でクレジットは消費されませんでした。` = 未扣积分，可直接重试；扣过就先改提示词/参数）。
+
+### 画布动作（工具栏四件套 + 重试）
+
+| 动作 | 什么时候用 | 对应 |
+|---|---|---|
+| `打组` | 参考区、生成列各自成组；整组移动 / 复制 / 批量重试 | `manage_group`；`canvas-plan.groups` |
+| `保存到资产` | 关键帧/角色图满意后存回资产库 | `save_asset_from_node` → 回写 `file` → `assets --pin` |
+| `创建副本` | 同镜换模型/换提示词试变体，不动原节点 | 复制节点（新 `idempotencyKey` 加 `-v2`） |
+| `创建为Skill` | 一套流程跑通，固化成模板下次直接套 | `search_skill_templates` / 保存项目模板 |
+| `重试` | 错误卡出现后；未扣积分可直接重试，扣过先改字段 | `canvas-plan.retry` + `prompts/09-failure-modes.md` |
+
+### 批量变体纪律
+
+画布里同一镜出现 8–12 张相似缩略是正常的（多 seed / 多模型并行），但：**先 1 张锚点/小样验证 → 再整列铺开**；同一批只改一个变量；留下的结果命名带版本，坏的成组删。
+
 ## 节点命名与布局规范（不要随意改）
 
 - 节点名固定：`S01 · 大远景`、`竹林夜雨 · 分镜表`、`竹林夜雨 · 素材上传清单`。
-- 3 列网格的坐标是 `libtv-nodes` 算好的；要插入新镜头就改 JSON 再重出 `nodes.json`，不要手动拖到乱。
+- 3 列网格的坐标是 `libtv-nodes` 算好的；`canvas-plan` 把板放到 `(0,-1120)`/`(420,-1120)`、参考卡放左侧 `x ∈ [-1260, -840]`；要插入新镜头就改 JSON 再重出，不要手动拖到乱。
 - 一个项目一份分镜 JSON；多集/多短片用多个 `assets/<项目>/assets.json`，别混。
 
 ## 成本与安全纪律
@@ -109,7 +160,7 @@ MCP: export_readiness → export_video
 ```text
 项目：<projectId>
 分镜：examples/zhulin-yeyu.json（5 镜 / 25 秒）
-素材：@图片1 A-L1-WIDE … @图片5 A-CH1-FACE（5 个，sha256 fresh）
+素材：@图片1 A-L1-WIDE … @图片6 A-CH2-FACE（6 个，sha256 fresh；左区打组、按 @图片N 顺序）
 模型：图像 ____ / 视频 ____ / 音频 ____
 本轮要做：□ 资产锚点 □ 派生视图 □ 关键帧 S__ □ 视频 S__ □ 声音 □ 导出
 预计积分：____（等待确认）

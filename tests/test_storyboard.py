@@ -198,7 +198,7 @@ class UpstreamFeatureTests(unittest.TestCase):
 
 
 class AssetLayerTests(unittest.TestCase):
-    """v1.2 self-use asset layer: manifest, refs, @tokens, sha256 staleness, canvas nodes."""
+    """v1.2/v1.3 self-use asset layer: manifest, refs, @tokens, sha256 staleness, sheets, canvas plan."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -220,7 +220,7 @@ class AssetLayerTests(unittest.TestCase):
             fh.write(json.dumps(data, ensure_ascii=False, indent=2))
 
     def test_example_is_v12_and_has_assets(self):
-        self.assertEqual(self.doc["version"], "1.2")
+        self.assertEqual(self.doc["version"], "1.3")
         self.assertEqual(self.doc["assets_manifest"], "../assets/zhulin-yeyu/assets.json")
         self.assertEqual(len(self.doc["shots"][0]["refs"]), 4)
         self.assertEqual(self.doc["characters"][0]["asset"], "A-CH1-FRONT")
@@ -231,16 +231,18 @@ class AssetLayerTests(unittest.TestCase):
         self.assertEqual(report["errors"], [])
         self.assertEqual(
             report["mapping"],
-            {"A-L1-WIDE": 1, "A-CH1-FRONT": 2, "A-CH2-FRONT": 3, "A-P1-LAMP": 4, "A-CH1-FACE": 5},
+            {"A-L1-WIDE": 1, "A-CH1-FRONT": 2, "A-CH2-FRONT": 3, "A-P1-LAMP": 4, "A-CH1-FACE": 5, "A-CH2-FACE": 6},
         )
         self.assertTrue(all(a["sha_ok"] is True for a in report["assets"] if a["status"] == "ready"))
         self.assertEqual(report["used_by"]["A-CH1-FACE"], ["S04"])
+        self.assertEqual(report["used_by"]["A-CH2-FACE"], ["S04"])
+        self.assertEqual(report["warnings"], [])
         self.assertEqual(report["unused"], [])
 
     def test_validate_cli_checks_assets(self):
         res = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("assets: 5 in manifest, 5 linked, sha256 fresh", res.stdout)
+        self.assertIn("assets: 6 in manifest, 6 linked, sha256 fresh", res.stdout)
         res2 = subprocess.run([sys.executable, str(SCRIPT), "validate", str(self.storyboard), "--no-assets"], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(res2.returncode, 0)
         self.assertNotIn("assets:", res2.stdout)
@@ -257,7 +259,7 @@ class AssetLayerTests(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("STALE", res.stdout)
         pinned = sb.pin_assets(self.doc, self.base)
-        self.assertEqual(pinned, 5)
+        self.assertEqual(pinned, 6)
         report2 = sb.asset_report(self.doc, self.base)
         self.assertTrue(report2["ok"], report2["errors"])
         self.assertEqual(self.manifest()["assets"][1]["status"], "ready")
@@ -313,6 +315,8 @@ class AssetLayerTests(unittest.TestCase):
         self.assertIn("## 素材上传清单", md)
         self.assertIn("| @图片1 | A-L1-WIDE | location |", md)
         self.assertIn("| @图片5 | A-CH1-FACE | character |", md)
+        self.assertIn("| @图片6 | A-CH2-FACE | character |", md)
+        self.assertIn("白衣剑客·白袍 / outfit:white-robe", md)
         self.assertNotIn("@A-", md)
         self.assertIn("@图片2", md)
         self.assertIn("### 素材 prompt（重新生成 / 补图时用）", md)
@@ -341,7 +345,7 @@ class AssetLayerTests(unittest.TestCase):
         self.assertIn("STALE", bad.stdout)
         pin = subprocess.run([sys.executable, str(SCRIPT), "assets", str(self.storyboard), "--pin"], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(pin.returncode, 0, pin.stdout + pin.stderr)
-        self.assertIn("pinned 5 asset hash(es)", pin.stdout)
+        self.assertIn("pinned 6 asset hash(es)", pin.stdout)
         self.assertIn("PASS", pin.stdout)
 
     def test_prompt_cli_substitutes_tokens(self):
@@ -349,7 +353,121 @@ class AssetLayerTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("@图片2 as the white-robed swordsman", res.stdout)
         self.assertIn("@图片5 for his facial likeness", res.stdout)
+        self.assertIn("@图片6 for his shadowed lower face", res.stdout)
         self.assertNotIn("@A-", res.stdout)
+
+
+    def _minimal(self):
+        """Tiny two-shot board + manifest inside self.dir for edge cases."""
+        board = {
+            "title": "t", "logline": "l", "style": {"visual": "v"},
+            "assets_manifest": "m.json",
+            "characters": [{"id": "CH1", "name": "C"}],
+            "shots": [
+                {"id": "S01", "refs": ["A-1"], "action": "a", "image_prompt": "@A-1 x", "video_prompt": "v", "frame_prompt": "@A-1 y"},
+                {"id": "S02", "refs": ["A-1"], "action": "b", "image_prompt": "@A-1 x", "video_prompt": "v", "frame_prompt": "@A-1 y"},
+            ],
+        }
+        manifest = {"schema": sb.ASSET_SCHEMA, "assets": [
+            {"id": "A-1", "type": "character", "name": "C front", "file": "a.png", "owner": "CH1", "view": "front_full", "label": "C·白袍"},
+        ]}
+        (self.dir / "a.png").write_bytes(b"placeholder")
+        (self.dir / "m.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        doc_path = self.dir / "board.json"
+        doc_path.write_text(json.dumps(board, ensure_ascii=False), encoding="utf-8")
+        return sb.load(doc_path), self.dir
+
+    def test_coverage_warns_when_face_or_anchor_missing(self):
+        doc, base = self._minimal()
+        report = sb.asset_report(doc, base)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertTrue(any("no face/portrait asset" in w for w in report["warnings"]), report["warnings"])
+        manifest = json.loads((base / "m.json").read_text(encoding="utf-8"))
+        manifest["assets"][0]["view"] = "face"          # drop the full-body anchor, add a face
+        (base / "m.json").write_text(json.dumps(manifest), encoding="utf-8")
+        report = sb.asset_report(doc, base)
+        self.assertTrue(any("no full-body anchor asset" in w for w in report["warnings"]), report["warnings"])
+        # adding a sheet_views entry satisfies the anchor while keeping one file
+        manifest["assets"].append({"id": "A-2", "type": "character", "name": "C sheet", "file": "a.png",
+                                   "owner": "CH1", "view": "three_view", "sheet_views": ["front", "side", "back"]})
+        (base / "m.json").write_text(json.dumps(manifest), encoding="utf-8")
+        doc["shots"][0]["refs"].append("A-2")
+        doc["shots"][0]["image_prompt"] += " @A-2"
+        doc["shots"][1]["refs"].append("A-2")
+        doc["shots"][1]["image_prompt"] += " @A-2"
+        report = sb.asset_report(doc, base)
+        self.assertEqual([w for w in report["warnings"] if w.startswith("coverage:")], [])
+
+    def test_v13_manifest_fields_validated(self):
+        manifest = self.manifest()
+        manifest["assets"][0]["view"] = "bird_eye"
+        manifest["assets"][1]["sheet_views"] = ["front", "isometric"]
+        manifest["assets"][2]["label"] = "   "
+        manifest["assets"][3]["variant"] = 7
+        self.write_manifest(manifest)
+        errors = sb.asset_report(self.doc, self.base)["errors"]
+        self.assertTrue(any("view must be one of" in e for e in errors), errors)
+        self.assertTrue(any("sheet_views has unknown view(s): isometric" in e for e in errors), errors)
+        self.assertTrue(any("label must be a non-empty string" in e for e in errors), errors)
+        self.assertTrue(any("variant must be a non-empty string" in e for e in errors), errors)
+
+    def test_sheet_views_render_meta(self):
+        manifest = self.manifest()
+        manifest["assets"][1]["sheet_views"] = ["front", "side", "back"]
+        self.write_manifest(manifest)
+        report = sb.asset_report(self.doc, self.base)
+        self.assertTrue(report["ok"], report["errors"])
+        md = sb.asset_markdown(self.doc, report)
+        self.assertIn("sheet: front+side+back", md)
+
+    def test_registry_asset_must_exist(self):
+        doc = copy.deepcopy(self.doc)
+        doc["characters"][0]["asset"] = "A-GHOST"
+        errors = sb.asset_report(doc, self.base)["errors"]
+        self.assertTrue(any("characters CH1: asset A-GHOST is not in the manifest" in e for e in errors), errors)
+
+    def test_canvas_plan_layout_and_wiring(self):
+        plan = sb.canvas_plan(self.doc, "b" * 32, self.base)
+        self.assertEqual(plan["schema"], "storyboard-canvas-plan/1.0")
+        self.assertEqual([z["id"] for z in plan["zones"]], ["refs", "boards", "shots"])
+        self.assertEqual(len(plan["referenceCards"]), 6)
+        first = plan["referenceCards"][0]
+        self.assertEqual(first["card"], "@图片1")
+        self.assertEqual(first["assetId"], "A-L1-WIDE")
+        self.assertEqual(first["views"], ["scene_wide"])
+        self.assertEqual(first["wiredTo"], ["S01", "S03", "S05"])
+        self.assertEqual(len(plan["nodes"]), 7)          # sheet + doc + 5 shots
+        self.assertEqual((plan["nodes"][0]["x"], plan["nodes"][0]["y"]), (0, -1120))
+        self.assertEqual((plan["nodes"][1]["x"], plan["nodes"][1]["y"]), (420, -1120))
+        self.assertEqual((plan["nodes"][2]["x"], plan["nodes"][2]["y"]), (0, 0))
+        self.assertTrue(all(n["projectId"] == "b" * 32 for n in plan["nodes"]))
+        self.assertEqual(len(plan["edges"]), sum(len(s["refs"]) for s in self.doc["shots"]))
+        self.assertIn({"from": "A-CH2-FACE", "to": "S04", "via": "@图片6"}, plan["edges"])
+        labels = [a["label"] for a in plan["actions"]]
+        for wanted in ("打组", "保存到资产", "创建副本", "创建为Skill", "重试"):
+            self.assertIn(wanted, labels)
+        self.assertIn("クレジット", plan["retry"]["observedError"])
+        self.assertEqual(len(plan["groups"]), 2)
+        self.assertIn("参考素材 · 竹林夜雨", plan["groups"][0]["name"])
+
+    def test_canvas_plan_without_manifest(self):
+        doc = copy.deepcopy(self.doc)
+        doc.pop("assets_manifest")
+        for shot in doc["shots"]:
+            shot.pop("refs", None)
+        plan = sb.canvas_plan(doc, "b" * 32, self.base)
+        self.assertEqual(plan["referenceCards"], [])
+        self.assertEqual(plan["edges"], [])
+        self.assertEqual(len(plan["nodes"]), 6)         # doc + 5 shots, no asset sheet
+
+    def test_canvas_plan_cli(self):
+        out = self.dir / "plan.json"
+        res = subprocess.run([sys.executable, str(SCRIPT), "canvas-plan", str(self.storyboard),
+                              "--project-id", "c" * 32, "-o", str(out)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        plan = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(plan["projectId"], "c" * 32)
+        self.assertEqual(len(plan["nodes"]), 7)
 
     def test_manifest_missing_is_an_error(self):
         self.manifest_file.unlink()

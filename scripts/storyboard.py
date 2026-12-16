@@ -3,6 +3,7 @@
 
     python scripts/storyboard.py validate    <storyboard.json> [--no-assets]
     python scripts/storyboard.py assets      <storyboard.json> [--manifest PATH] [--pin]
+    python scripts/storyboard.py canvas-plan <storyboard.json> --project-id <uuid> [-o plan.json]
     python scripts/storyboard.py gates       <storyboard.json>
     python scripts/storyboard.py render      <storyboard.json> [-o storyboard.md]
     python scripts/storyboard.py export-csv  <storyboard.json> [-o storyboard.csv]
@@ -16,6 +17,9 @@ and, when `assets_manifest` is set, the local asset layer: files exist, sha256 m
 hash, shot refs and `@ASSET-ID` tokens line up.
 `assets` prints the resolved asset table (mapping to `@图片N`, staleness); `--pin` writes current
 sha256 hashes back into the manifest.
+`canvas-plan` lays the storyboard out the way reference-first canvases do: a left reference zone
+(one card per asset, wired to the shots that cite it), boards on top, one generation node per shot
+in a 3-column grid, plus groups / canvas actions / retry rule.
 `gates` adds the editorial quality gates borrowed from upstream projects (beat coverage, lock
 phrases present verbatim, shot-size rhythm, dialogue budget, asset freshness).
 """
@@ -56,6 +60,10 @@ CSV_COLUMNS = (
 ASSET_SCHEMA = "storyboard-assets/1.0"
 ASSET_TYPES = ("character", "prop", "location", "style", "voice", "other")
 ASSET_STATUSES = ("ready", "planned", "stale", "rejected")
+ASSET_VIEWS = (
+    "front_full", "front", "side_90", "side", "back", "face", "portrait", "full_body",
+    "three_view", "outfit", "prop", "scene_wide", "scene", "detail", "style", "voice", "other",
+)
 ASSET_ID_RE = re.compile(r"^[A-Z][A-Z0-9_-]*$")
 REF_TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_-]*)")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -155,10 +163,12 @@ def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
         raw_assets = []
 
     owners = {}
+    owner_kind = {}
     for registry in ("characters", "props", "locations"):
         for item in (doc.get(registry) or []):
             if isinstance(item, dict) and isinstance(item.get("id"), str):
                 owners[item["id"]] = item
+                owner_kind[item["id"]] = registry
 
     mdir = mpath.parent
     by_id = {}
@@ -183,6 +193,8 @@ def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
             "file": item.get("file"), "sha256": item.get("sha256"), "exists": None, "sha_ok": None,
             "owner": item.get("owner"), "tier": item.get("tier"), "view": item.get("view"),
             "prompt": item.get("prompt"), "parent": item.get("parent"),
+            "label": item.get("label"), "variant": item.get("variant"),
+            "sheet_views": item.get("sheet_views"),
         }
         entries.append(entry)
         if item.get("type") not in ASSET_TYPES:
@@ -194,6 +206,20 @@ def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
         tier = item.get("tier")
         if tier is not None and (not isinstance(tier, int) or isinstance(tier, bool) or not 1 <= tier <= 4):
             errors.append(f"{where}: tier must be an integer 1-4")
+        for key in ("label", "variant"):
+            if item.get(key) is not None and not (isinstance(item.get(key), str) and item[key].strip()):
+                errors.append(f"{where}: {key} must be a non-empty string")
+        view = item.get("view")
+        if view is not None and view not in ASSET_VIEWS:
+            errors.append(f"{where}: view must be one of {'|'.join(ASSET_VIEWS)}")
+        sheet_views = item.get("sheet_views")
+        if sheet_views is not None:
+            if not _is_str_list(sheet_views) or not sheet_views:
+                errors.append(f"{where}: sheet_views must be a non-empty array of view names")
+            else:
+                bad_views = [v for v in sheet_views if v not in ASSET_VIEWS]
+                if bad_views:
+                    errors.append(f"{where}: sheet_views has unknown view(s): {', '.join(bad_views)}")
         owner = item.get("owner")
         if owner is not None:
             if not isinstance(owner, str) or owner not in owners:
@@ -278,10 +304,56 @@ def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
         for rid in refs:
             if rid in by_id and rid not in tokens:
                 warnings.append(f"{sid}: ref {rid} is never mentioned as @{rid} in its prompts")
+    for registry in ("characters", "props", "locations"):
+        for item in (doc.get(registry) or []):
+            if not isinstance(item, dict):
+                continue
+            aid = item.get("asset")
+            if isinstance(aid, str) and aid and aid not in by_id:
+                errors.append(f"{registry} {item.get('id')}: asset {aid} is not in the manifest")
     report["used_by"] = used_by
     report["unused"] = [aid for aid in by_id if aid not in used_by]
     for aid in report["unused"]:
         warnings.append(f"asset {aid}: in manifest but never referenced by a shot")
+
+    # coverage (warnings): characters / scenes that recur across shots need the sheet set the
+    # canvases rely on (face + full body; scene anchor), otherwise close-ups drift or layouts flip.
+    def _views_of(entry):
+        views = set()
+        if isinstance(entry.get("view"), str):
+            views.add(entry["view"])
+        for v in (entry.get("sheet_views") or []):
+            if isinstance(v, str):
+                views.add(v)
+        return views
+
+    owner_entries = {}
+    for entry in entries:
+        owner = entry.get("owner")
+        if isinstance(owner, str) and owner:
+            owner_entries.setdefault(owner, []).append(entry)
+    owner_shots = {}
+    for aid, shots in used_by.items():
+        owner = by_id.get(aid, {}).get("owner")
+        if isinstance(owner, str) and owner:
+            owner_shots.setdefault(owner, set()).update(shots)
+    for owner, kind in owner_kind.items():
+        shots = owner_shots.get(owner, set())
+        if len(shots) < 2:
+            continue
+        views = set()
+        for entry in owner_entries.get(owner, []):
+            if entry.get("status") not in ("planned", "rejected"):
+                views |= _views_of(entry)
+        if kind == "characters":
+            if not views & {"front_full", "front", "full_body", "three_view"}:
+                warnings.append(f"coverage: character {owner} is used by {len(shots)} shots but has no full-body anchor asset")
+            if not views & {"face", "portrait"}:
+                warnings.append(
+                    f"coverage: character {owner} is used by {len(shots)} shots but has no face/portrait asset - close-ups will drift"
+                )
+        elif kind == "locations" and not views & {"scene_wide", "scene"}:
+            warnings.append(f"coverage: location {owner} is used by {len(shots)} shots but has no scene anchor asset")
     report["ok"] = not errors
     return report
 
@@ -337,20 +409,25 @@ def asset_markdown(doc: dict, report: dict) -> str:
         "## 素材上传清单", "",
         "> 先按编号把本地素材上传到画布 / 模型，再跑提示词；提示词里的 `@图片N` 就是下表第 N 项"
         "（按首次引用顺序编号，增删素材会自动重排）。文件与 sha256 由 `storyboard.py assets` 校验。", "",
-        "| 编号 | 素材 id | 类型 | 名称 | 文件 | 用于镜头 |", "|---|---|---|---|---|---|",
+        "| 编号 | 素材 id | 类型 | 名称 | 标签·造型 | 文件 | 用于镜头 |", "|---|---|---|---|---|---|---|",
     ]
     ordered = sorted(mapping.items(), key=lambda kv: kv[1])
     for aid, n in ordered:
         a = by_id.get(aid, {})
         shots = "、".join(used_by.get(aid, []))
+        extra = " / ".join(str(x) for x in (a.get("label"), a.get("variant")) if x) or "—"
         lines.append(
-            f"| @图片{n} | {aid} | {a.get('type','')} | {a.get('name','')} | {a.get('file') or '—'} | {shots} |"
+            f"| @图片{n} | {aid} | {a.get('type','')} | {a.get('name','')} | {extra} | {a.get('file') or '—'} | {shots} |"
         )
     prompts = [(n, aid, by_id.get(aid, {})) for aid, n in ordered if by_id.get(aid, {}).get("prompt")]
     if prompts:
         lines += ["", "### 素材 prompt（重新生成 / 补图时用）", ""]
         for n, aid, a in prompts:
-            meta = "，".join(str(x) for x in (a.get("type"), f"tier {a['tier']}" if a.get("tier") else None, a.get("view")) if x)
+            sheet = a.get("sheet_views")
+            meta = "，".join(str(x) for x in (
+                a.get("type"), f"tier {a['tier']}" if a.get("tier") else None, a.get("view"),
+                a.get("variant"), ("sheet: " + "+".join(sheet)) if sheet else None,
+            ) if x)
             lines += [f"- **@图片{n} · {aid}**（{meta}）", "", "```text", str(a["prompt"]), "```", ""]
     lines.append("")
     return "\n".join(lines)
@@ -802,7 +879,9 @@ def libtv_nodes(doc: dict, project_id: str, include_doc: bool = False, base_dir=
             "y": -560,
         })
     if include_doc:
-        out.append(libtv_args(doc, project_id, base_dir=base_dir, manifest_override=manifest_override))
+        args = libtv_args(doc, project_id, base_dir=base_dir, manifest_override=manifest_override)
+        args["x"], args["y"] = 420, -560
+        out.append(args)
     cols = 3
     for i, shot in enumerate(doc.get("shots", [])):
         lines = [f"## {shot.get('id')} · {shot.get('shot_size')} · {shot.get('duration_sec')}s"]
@@ -832,6 +911,96 @@ def libtv_nodes(doc: dict, project_id: str, include_doc: bool = False, base_dir=
             "y": (i // cols) * 560,
         })
     return out
+
+
+def canvas_plan(doc: dict, project_id: str, base_dir="", manifest_override: str = "") -> dict:
+    """Canvas layout plan: reference zone -> per-shot generation columns, with wiring.
+
+    Mirrors the reference-first canvases people actually build: references stacked in a grouped
+    zone on the left (face / turnaround sheets / props / scenes), boards on top, one generation
+    node per shot in a 3-column grid on the right, and one wire per (asset, shot) reference so
+    the fan-out is readable at a glance.
+    """
+    report = asset_report(doc, base_dir, manifest_override) if manifest_path(doc, base_dir, manifest_override) else None
+    mapping = (report or {}).get("mapping") or {}
+    by_id = _asset_by_id(report or {})
+    used_by = (report or {}).get("used_by") or {}
+    nodes = libtv_nodes(doc, project_id, include_doc=True, base_dir=base_dir, manifest_override=manifest_override)
+    for node in nodes:
+        key = node.get("idempotencyKey", "")
+        if key.startswith("assets-"):
+            node["x"], node["y"] = 0, -1120
+        elif key.startswith("storyboard-"):
+            node["x"], node["y"] = 420, -1120
+    reference_cards = []
+    for i, (aid, n) in enumerate(sorted(mapping.items(), key=lambda kv: kv[1])):
+        a = by_id.get(aid, {})
+        views = [v for v in ([a.get("view")] if a.get("view") else []) + list(a.get("sheet_views") or []) if v]
+        reference_cards.append({
+            "card": f"@图片{n}",
+            "assetId": aid,
+            "label": a.get("label") or a.get("name"),
+            "type": a.get("type"),
+            "file": a.get("file"),
+            "tier": a.get("tier"),
+            "variant": a.get("variant"),
+            "views": views,
+            "x": -1260 + (i % 2) * 420,
+            "y": (i // 2) * 560,
+            "wiredTo": used_by.get(aid, []),
+        })
+    edges = []
+    for shot in doc.get("shots", []) or []:
+        if not isinstance(shot, dict):
+            continue
+        for rid in (shot.get("refs") or []):
+            edges.append({"from": rid, "to": shot.get("id"), "via": f"@图片{mapping.get(rid, '?')}"})
+    title = doc.get("title", "项目")
+    plan = {
+        "schema": "storyboard-canvas-plan/1.0",
+        "projectId": project_id,
+        "title": title,
+        "zones": [
+            {"id": "refs", "label": "参考素材区（左）", "x": -1260, "y": 0, "columns": 2,
+             "note": "ready 素材按 @图片N 顺序上传/放置成卡片并打组；换素材回写 assets.json 后重跑 canvas-plan"},
+            {"id": "boards", "label": "清单与分镜表（顶）", "x": 0, "y": -1120,
+             "note": "素材上传清单 + 整份分镜表；先看这里再动手"},
+            {"id": "shots", "label": "生成列（右，3 列网格）", "x": 0, "y": 0,
+             "note": "每镜一个节点；按 edges 从参考卡连线；生成结果放该节点右侧，作为下游镜头的参考"},
+        ],
+        "groups": [
+            {"name": f"参考素材 · {title}", "members": [f"{c['card']} {c['assetId']}" for c in reference_cards],
+             "tool": "manage_group(action=create)"},
+            {"name": f"分镜生成 · {title}", "members": [n["name"] for n in nodes], "tool": "manage_group(action=create)"},
+        ],
+        "referenceCards": reference_cards,
+        "nodes": nodes,
+        "edges": edges,
+        "actions": [
+            {"label": "打组", "when": "参考区、生成列各自成组，整组移动 / 复制 / 批量操作",
+             "tool": "manage_group(action=create|update)"},
+            {"label": "保存到资产", "when": "关键帧或角色设定图满意后存进资产库，回写 file 并 assets --pin",
+             "tool": "save_asset_from_node(nodeId, folderId, name, idempotencyKey)"},
+            {"label": "创建副本", "when": "同一镜头换模型 / 换提示词试变体，不动原节点（新 idempotencyKey 后缀 -v2）",
+             "tool": "create_node"},
+            {"label": "创建为Skill", "when": "一套画布流程跑通后固化为模板，下次直接套项目",
+             "tool": "search_skill_templates / 保存项目模板"},
+            {"label": "重试", "when": "错误卡出现后先读文案：写明未扣积分可直接重试；扣过积分先改提示词或参数",
+             "tool": "task_status / generate_video（先确认）"},
+        ],
+        "retry": {
+            "observedError": "動画を生成できません。今回の生成でクレジットは消費されませんでした。",
+            "rule": "失败是一个卡片（文本节点 + 重试），不是弹窗：先读原文判断是否扣积分，再决定重试还是改字段。",
+        },
+        "checklist": [
+            "validate + gates + assets 全绿（sha256 fresh）后再上画布",
+            "参考卡编号与上传顺序一致（@图片N）",
+            "角色有正脸 + 全身锚点；道具三视图；场景锚点",
+            "每镜节点都有来自 refs 的连线，扇出关系能一眼看清",
+            "失败卡先读文案再重试；未确认不跑 run: true",
+        ],
+    }
+    return plan
 
 
 def find_shot(doc: dict, shot_id: str) -> dict:
@@ -884,6 +1053,12 @@ def main(argv=None) -> int:
     p_csv = sub.add_parser("export-csv", help="export the shot table as CSV")
     p_csv.add_argument("file")
     p_csv.add_argument("-o", "--out", default="storyboard.csv")
+
+    p_plan = sub.add_parser("canvas-plan", help="canvas layout plan: reference zone, generation columns, ref->shot edges")
+    p_plan.add_argument("file")
+    p_plan.add_argument("--project-id", required=True)
+    p_plan.add_argument("--manifest", default="", help="override assets_manifest path")
+    p_plan.add_argument("-o", "--out")
 
     p_libtv = sub.add_parser("libtv-args", help="print create_node arguments for one LibTV canvas node")
     p_libtv.add_argument("file")
@@ -983,6 +1158,11 @@ def main(argv=None) -> int:
         if args.command == "export-csv":
             count = export_csv(doc, Path(args.out))
             print(f"wrote {args.out} ({count} shots)")
+            return 0
+
+        if args.command == "canvas-plan":
+            payload = canvas_plan(doc, args.project_id, base, args.manifest)
+            write_out(json.dumps(payload, ensure_ascii=False, indent=2), args.out or "")
             return 0
 
         if args.command == "libtv-args":

@@ -31,6 +31,7 @@ jobs:
         run: |
           python scripts/storyboard.py assets examples/zhulin-yeyu.json
           python scripts/storyboard.py libtv-nodes examples/zhulin-yeyu.json --project-id 00000000000000000000000000000000 --doc -o nodes.json
+          python scripts/storyboard.py canvas-plan examples/zhulin-yeyu.json --project-id 00000000000000000000000000000000 -o plan.json
       - name: Render + CSV smoke
         run: |
           python scripts/storyboard.py render examples/zhulin-yeyu.json -o storyboard.md
