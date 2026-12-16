@@ -1,0 +1,33 @@
+{
+  "title": "",
+  "logline": "",
+  "genre": "",
+  "style": {
+    "visual": "",
+    "aspect_ratio": "16:9",
+    "language": "zh-CN",
+    "reference": ""
+  },
+  "audio": {
+    "music": "",
+    "ambience": ""
+  },
+  "shots": [
+    {
+      "id": "S01",
+      "scene": "EXT. 场景 - 夜",
+      "shot_size": "中景",
+      "camera_movement": "固定",
+      "duration_sec": 5,
+      "location": "",
+      "time_of_day": "夜",
+      "characters": [],
+      "action": "",
+      "dialogue": "",
+      "sound": "",
+      "image_prompt": "",
+      "video_prompt": "",
+      "negative_prompt": ""
+    }
+  ]
+}

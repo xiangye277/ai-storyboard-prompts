@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/xiangye277/ai-storyboard-prompts/schema/storyboard.schema.json",
+  "title": "AI Storyboard",
+  "description": "A prompt-ready storyboard: one JSON file drives still-image prompts, video prompts and a shot list.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "title",
+    "logline",
+    "style",
+    "shots"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "logline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "genre": {
+      "type": "string"
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "visual"
+      ],
+      "properties": {
+        "visual": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "default": "16:9"
+        },
+        "language": {
+          "type": "string",
+          "default": "zh-CN"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "music": {
+          "type": "string"
+        },
+        "ambience": {
+          "type": "string"
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "scene",
+          "shot_size",
+          "duration_sec",
+          "action",
+          "image_prompt",
+          "video_prompt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]{2,3}$"
+          },
+          "scene": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Slug line, e.g. EXT. 竹林 - 夜"
+          },
+          "shot_size": {
+            "type": "string",
+            "enum": [
+              "大远景",
+              "远景",
+              "全景",
+              "中景",
+              "中近景",
+              "近景",
+              "特写",
+              "大特写"
+            ]
+          },
+          "camera_movement": {
+            "type": "string"
+          },
+          "duration_sec": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "location": {
+            "type": "string"
+          },
+          "time_of_day": {
+            "type": "string"
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dialogue": {
+            "type": "string"
+          },
+          "sound": {
+            "type": "string"
+          },
+          "image_prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "video_prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "x-schema-version": "1.0.0"
+}

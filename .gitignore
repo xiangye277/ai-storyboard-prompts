@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+storyboard.md
+storyboard.csv
+args.json

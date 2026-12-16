@@ -1,0 +1,123 @@
+{
+  "title": "竹林夜雨",
+  "logline": "雨夜竹林，白衣剑客与黑衣刺客隔灯对峙——一滴水落地之间，胜负已分。",
+  "genre": "武侠 / 悬疑",
+  "style": {
+    "visual": "电影感写实武侠，雨夜低照度，青绿冷调配暖黄孤灯，细腻雨丝与竹叶质感，35mm 胶片颗粒，高对比暗部",
+    "aspect_ratio": "16:9",
+    "language": "zh-CN",
+    "reference": "《一代宗师》雨夜打斗 × 《卧虎藏龙》竹林",
+    "palette": [
+      "墨绿",
+      "青灰",
+      "暖黄",
+      "玄黑",
+      "月白"
+    ]
+  },
+  "audio": {
+    "music": "低频鼓点由远及近，拔刃瞬间全部静止",
+    "ambience": "雨打竹叶、屋檐滴水、兵刃出鞘"
+  },
+  "shots": [
+    {
+      "id": "S01",
+      "scene": "EXT. 竹林 - 雨夜",
+      "shot_size": "大远景",
+      "camera_movement": "固定机位，极缓慢前推",
+      "duration_sec": 6,
+      "location": "雨夜竹林",
+      "time_of_day": "夜",
+      "characters": [
+        "白衣剑客",
+        "黑衣刺客"
+      ],
+      "action": "一盏孤灯悬在竹枝之间，雨丝斜落，两名剑客的剪影隔着灯火在竹林两端无声对峙。",
+      "dialogue": "",
+      "sound": "雨打竹叶，远处闷雷",
+      "image_prompt": "Cinematic wide shot of a rain-soaked bamboo forest at night, two lone swordsmen silhouettes facing each other across a single warm paper lantern hanging from a bamboo branch, diagonal rain streaks catching the light, deep teal shadows, mist, 35mm film grain, high contrast, widescreen 16:9",
+      "video_prompt": "Extremely slow push-in on a dark bamboo forest in heavy rain at night, a warm lantern hanging between two still silhouettes of swordsmen, rain streaks slanting across frame, lantern flame trembling in wind, bamboo leaves swaying, moody cinematic grading, 6 seconds, no camera shake",
+      "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "notes": "全片定调镜头：冷雨 + 一点暖灯，两个剪影之间留出画面中心。"
+    },
+    {
+      "id": "S02",
+      "scene": "EXT. 竹林 - 雨夜 / 特写",
+      "shot_size": "特写",
+      "camera_movement": "微距固定，焦点跟随水珠下落",
+      "duration_sec": 4,
+      "location": "雨夜竹林",
+      "time_of_day": "夜",
+      "characters": [
+        "白衣剑客"
+      ],
+      "action": "白衣剑客的剑鞘横在雨里，一颗水珠沿鞘身滚落，砸在水洼上漾开一圈涟漪；剑柄旁的指节缓缓收紧。",
+      "dialogue": "",
+      "sound": "水珠落地一声脆响，雨声忽然变轻",
+      "image_prompt": "Extreme close-up macro shot of a raindrop sliding down a black lacquered sword scabbard held in a pale hand, blurred bamboo forest bokeh behind, warm lantern rim light, cold teal rain, one droplet about to fall, shallow depth of field, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Macro close-up, a single raindrop rolls along a dark lacquered scabbard and falls into a puddle, concentric ripple spreading, fingers on the hilt slowly tightening, shallow depth of field, rain streaks in soft focus, cool teal tones with warm rim light, slow motion 120fps, 4 seconds",
+      "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "notes": "声音设计：雨声压低，只留一滴水。"
+    },
+    {
+      "id": "S03",
+      "scene": "EXT. 竹林 - 雨夜",
+      "shot_size": "中景",
+      "camera_movement": "手持轻微跟拍，撞击瞬间急停",
+      "duration_sec": 5,
+      "location": "雨夜竹林",
+      "time_of_day": "夜",
+      "characters": [
+        "白衣剑客",
+        "黑衣刺客"
+      ],
+      "action": "两人同时动身，白衣自左、黑衣自右踏入同一片雨幕，兵刃在半空相撞，火星四溅照亮半张脸。",
+      "dialogue": "",
+      "sound": "拔刃、踏水、金铁交鸣",
+      "image_prompt": "Cinematic medium shot of a white-robed swordsman and a black-clad assassin clashing blades in a rain-drenched bamboo forest at night, sparks flying at the point of impact, rain frozen mid-air, dramatic warm spark light on their wet faces, dark teal surroundings, dynamic composition, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Medium handheld shot, two swordsmen burst toward each other through heavy rain and clash blades in mid-frame, bright sparks scatter at impact, water splashes from their feet, bamboo bending in the wind, brief slow motion at contact then snap back to speed, kinetic and tense, 5 seconds",
+      "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "notes": "能量最高点：火花是唯一暖色高光。"
+    },
+    {
+      "id": "S04",
+      "scene": "EXT. 竹林 - 雨夜 / 慢动作",
+      "shot_size": "近景",
+      "camera_movement": "环绕半周，慢动作",
+      "duration_sec": 5,
+      "location": "雨夜竹林",
+      "time_of_day": "夜",
+      "characters": [
+        "白衣剑客",
+        "黑衣刺客"
+      ],
+      "action": "白衣人侧身贴着剑锋避过，衣袖甩开一串水花，带起几片竹叶掠过镜头。",
+      "dialogue": "",
+      "sound": "所有声音抽空，只剩心跳与风声",
+      "image_prompt": "Slow-motion close shot of a white-robed swordsman leaning back to dodge a black blade inches from his throat, wide sleeve sweeping through rain droplets, bamboo leaves swirling in foreground, rim light from a distant lantern, teal and warm amber contrast, ultra detailed water particles, cinematic, 16:9",
+      "video_prompt": "Slow motion, camera arcs halfway around a white-robed swordsman bending backward as a blade passes within inches of his face, sleeve fabric and rain droplets suspended in air, bamboo leaves spin past the lens, shallow depth of field, 240fps feel, 5 seconds, no cuts",
+      "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "notes": "全片最贵的动作镜头；注意袖口、雨滴、竹叶三层运动。"
+    },
+    {
+      "id": "S05",
+      "scene": "EXT. 竹林 - 雨夜 / 收束",
+      "shot_size": "远景",
+      "camera_movement": "固定机位，雨停后极缓慢后拉",
+      "duration_sec": 5,
+      "location": "雨夜竹林",
+      "time_of_day": "夜",
+      "characters": [
+        "白衣剑客",
+        "黑衣刺客"
+      ],
+      "action": "雨停。两人各立竹林一侧，背对镜头，隔着一盏仍在晃动的孤灯，谁也没有回头。",
+      "dialogue": "",
+      "sound": "雨停，滴水，孤灯轻微吱呀",
+      "image_prompt": "Cinematic wide shot, rain has stopped in a bamboo forest at night, two swordsmen standing at opposite edges of frame with their backs to camera, a single warm lantern still swaying in the middle, wet bamboo reflecting lantern light, mist drifting, quiet and still composition, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Static wide shot, rain has just stopped in a dark bamboo forest, two swordsmen standing far apart facing away from camera, one warm lantern still swaying in the center, last drops falling from bamboo leaves, mist slowly drifting, camera begins a very slow pull-back, 5 seconds, contemplative ending",
+      "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "notes": "停在空白与余韵上，不做解释。"
+    }
+  ]
+}
