@@ -226,7 +226,7 @@ def asset_report(doc: dict, base_dir="", manifest_override: str = "") -> dict:
                         entry["sha_ok"] = actual == pinned
                         if actual != pinned:
                             errors.append(
-                                f"{where}: STALE — {frel} changed since it was pinned "
+                                f"{where}: STALE - {frel} changed since it was pinned "
                                 "(review, regenerate affected prompts, then `storyboard.py assets --pin`)"
                             )
                     elif pinned is not None:
@@ -852,6 +852,13 @@ def write_out(text: str, out: str = "") -> None:
 
 
 def main(argv=None) -> int:
+    # Always emit UTF-8 so subprocess/CI consoles (cp1252, cp936) do not choke on CJK or dashes.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (OSError, ValueError):
+                pass
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 

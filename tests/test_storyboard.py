@@ -216,7 +216,8 @@ class AssetLayerTests(unittest.TestCase):
         return json.loads(self.manifest_file.read_text(encoding="utf-8"))
 
     def write_manifest(self, data):
-        self.manifest_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+        with open(self.manifest_file, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(data, ensure_ascii=False, indent=2))
 
     def test_example_is_v12_and_has_assets(self):
         self.assertEqual(self.doc["version"], "1.2")
