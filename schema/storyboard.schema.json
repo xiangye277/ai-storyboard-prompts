@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/xiangye277/ai-storyboard-prompts/schema/storyboard.schema.json",
   "title": "AI Storyboard",
-  "description": "A prompt-ready storyboard: one JSON file drives still-image prompts, video prompts and a shot list.",
+  "description": "A prompt-ready storyboard: one JSON file drives still-image prompts, video prompts, a shot list and continuity locks. v1.1 adds optional continuity locks, characters/props, blocking, lens/lighting/composition, beats and model hints.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -12,6 +12,10 @@
     "shots"
   ],
   "properties": {
+    "version": {
+      "type": "string",
+      "description": "Schema version this file targets, e.g. \"1.1\"."
+    },
     "title": {
       "type": "string",
       "minLength": 1
@@ -22,6 +26,18 @@
     },
     "genre": {
       "type": "string"
+    },
+    "target_model": {
+      "type": "string",
+      "description": "Hint only: seedance-2.5 | kling-4.5 | minimax-h3 | magi-2 | wan-3.0 | generic"
+    },
+    "prompt_language": {
+      "type": "string",
+      "enum": [
+        "en",
+        "zh"
+      ],
+      "description": "Language the image/video prompt text is written in. Action/dialogue stay in the creator's language."
     },
     "style": {
       "type": "object",
@@ -50,6 +66,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "lighting": {
+          "type": "string",
+          "description": "Global key-light rule, e.g. 'warm lantern from frame-left, cold moon rim from behind'."
+        },
+        "camera": {
+          "type": "string",
+          "description": "Global lens/grammar rule, e.g. '35mm, handheld restrained'."
+        },
+        "negative": {
+          "type": "string",
+          "description": "Project-wide negative prompt; shots may override."
         }
       }
     },
@@ -62,6 +90,166 @@
         },
         "ambience": {
           "type": "string"
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "description": "Recurring cast with an invariant appearance phrase (reused verbatim; the 连戏锁 idea from drama-skills).",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "lock_phrase": {
+            "type": "string",
+            "description": "Frozen noun phrase copied verbatim into prompts (e.g. 'white linen robe, black hair tied high')."
+          },
+          "voice": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "lighting": {
+            "type": "string"
+          },
+          "anchors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fixed set elements listed left-to-right for a given camera side."
+          }
+        }
+      }
+    },
+    "continuity_locks": {
+      "type": "array",
+      "description": "LOCK-... items: a phrase that must appear verbatim in the prompts of the shots it applies to.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "label",
+          "phrase"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^LOCK-[A-Z0-9-]+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phrase": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Static noun phrase, no verbs/tenses/locations (e.g. 'pine-green lapel service jacket')."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "shots",
+              "images"
+            ],
+            "default": "all",
+            "description": "all = every shot in a listed scope, shots = only listed shots, images = keyframes only."
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "when_visible": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "beats": {
+      "type": "array",
+      "description": "Optional beat list (drama-skills / novel-storyboard style). When present, gates require each beat to be claimed by exactly one shot in order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0.1
+          }
         }
       }
     },
@@ -87,8 +275,7 @@
           },
           "scene": {
             "type": "string",
-            "minLength": 1,
-            "description": "Slug line, e.g. EXT. 竹林 - 夜"
+            "minLength": 1
           },
           "shot_size": {
             "type": "string",
@@ -100,11 +287,35 @@
               "中近景",
               "近景",
               "特写",
-              "大特写"
+              "大特写",
+              "extreme wide",
+              "wide",
+              "full",
+              "medium",
+              "medium close-up",
+              "close-up",
+              "extreme close-up"
             ]
           },
+          "camera_angle": {
+            "type": "string",
+            "description": "Angle + height, e.g. 'eye_level' or 'low angle 10°, camera 40cm off floor'."
+          },
           "camera_movement": {
-            "type": "string"
+            "type": "string",
+            "description": "Exactly one move (or '固定'/'static'), with direction/speed/stop point."
+          },
+          "lens": {
+            "type": "string",
+            "description": "Focal length + depth of field, e.g. '35mm, shallow DOF'."
+          },
+          "lighting": {
+            "type": "string",
+            "description": "Key-light direction relative to THIS camera, e.g. 'warm lantern frame-left, rim from behind'."
+          },
+          "composition": {
+            "type": "string",
+            "description": "thirds | center | diagonal | symmetrical …"
           },
           "duration_sec": {
             "type": "number",
@@ -123,15 +334,52 @@
               "type": "string"
             }
           },
+          "props": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "purpose": {
+            "type": "string",
+            "description": "Story function: what the audience newly learns or what changes."
+          },
+          "start_state": {
+            "type": "string",
+            "description": "Exact frozen start composition (what the first frame shows)."
+          },
+          "end_state": {
+            "type": "string",
+            "description": "Exact last moment (what the clip ends on)."
+          },
+          "blocking": {
+            "type": "string",
+            "description": "start → move → end of bodies in space."
+          },
           "action": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "One primary action for the shot."
           },
           "dialogue": {
             "type": "string"
           },
+          "dialogue_speaker": {
+            "type": "string"
+          },
           "sound": {
             "type": "string"
+          },
+          "beat": {
+            "type": "string",
+            "description": "Which beat this shot claims (see top-level beats)."
+          },
+          "continuity_locks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "LOCK ids that apply to this shot (in addition to scope-based ones)."
           },
           "image_prompt": {
             "type": "string",
@@ -141,8 +389,16 @@
             "type": "string",
             "minLength": 1
           },
+          "frame_prompt": {
+            "type": "string",
+            "description": "Keyframe prompt in the creator's language with names (for storyboard panels / image models that want names)."
+          },
           "negative_prompt": {
             "type": "string"
+          },
+          "transition": {
+            "type": "string",
+            "description": "cut | match_cut | dissolve | wipe ... to the next shot."
           },
           "notes": {
             "type": "string"
@@ -151,5 +407,5 @@
       }
     }
   },
-  "x-schema-version": "1.0.0"
+  "x-schema-version": "1.1.0"
 }

@@ -1,33 +1,85 @@
 {
+  "version": "1.1",
   "title": "",
   "logline": "",
   "genre": "",
+  "target_model": "generic",
+  "prompt_language": "en",
   "style": {
     "visual": "",
     "aspect_ratio": "16:9",
     "language": "zh-CN",
-    "reference": ""
+    "reference": "",
+    "palette": [],
+    "lighting": "",
+    "camera": "",
+    "negative": ""
   },
   "audio": {
     "music": "",
     "ambience": ""
   },
+  "characters": [
+    {
+      "id": "CH1",
+      "name": "",
+      "description": "",
+      "lock_phrase": "",
+      "voice": ""
+    }
+  ],
+  "props": [],
+  "locations": [],
+  "continuity_locks": [
+    {
+      "id": "LOCK-EXAMPLE",
+      "label": "",
+      "phrase": "",
+      "scope": "all",
+      "shots": []
+    }
+  ],
+  "beats": [
+    {
+      "id": "B1",
+      "scene": "EXT. 场景 - 夜",
+      "description": "",
+      "seconds": 5
+    }
+  ],
   "shots": [
     {
       "id": "S01",
       "scene": "EXT. 场景 - 夜",
+      "beat": "B1",
       "shot_size": "中景",
+      "camera_angle": "eye level",
       "camera_movement": "固定",
+      "lens": "35mm, shallow DOF",
+      "composition": "thirds",
+      "lighting": "key from frame-left",
       "duration_sec": 5,
       "location": "",
       "time_of_day": "夜",
       "characters": [],
+      "props": [],
+      "purpose": "",
+      "start_state": "",
+      "end_state": "",
+      "blocking": "",
       "action": "",
       "dialogue": "",
+      "dialogue_speaker": "",
       "sound": "",
+      "continuity_locks": [
+        "LOCK-EXAMPLE"
+      ],
       "image_prompt": "",
       "video_prompt": "",
-      "negative_prompt": ""
+      "frame_prompt": "",
+      "negative_prompt": "",
+      "transition": "cut",
+      "notes": ""
     }
   ]
 }

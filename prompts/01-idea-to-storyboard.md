@@ -44,3 +44,17 @@
 ## 自检
 
 输出前逐条检查：JSON 可解析、每个 `id` 唯一、时长总和 = 目标时长、每镜 `image_prompt` 与 `video_prompt` 非空且都含风格锚点、景别取值合法。发现不合格先改好再输出。
+
+
+## v1.1 输出要求（补充）
+
+除上面的 15 个字段外，尽量补齐下列可选字段；缺了 `gates` 只给 warn，但结构化的分镜更好用：
+
+- 顶层：`version: "1.1"`、`target_model`、`prompt_language`、`style.lighting`、`style.camera`、`style.negative`
+- 顶层：`characters[]`（每个角色给出 `lock_phrase` 外观不变短语）、`props[]`、`locations[]`（`anchors` 按「画面从左到右」写）
+- 顶层：`continuity_locks[]`（`LOCK-...` + `phrase`，只锁 3–5 个关键外观）、`beats[]`（每拍给 `id` 与 `seconds`）
+- 每镜：`beat`、`purpose`、`camera_angle`、`lens`、`composition`、`lighting`、`start_state`、`end_state`、`blocking`、`props`、`dialogue_speaker`、`continuity_locks`、`frame_prompt`（中文、直呼角色名）、`transition`
+- 所有 `continuity_locks[].phrase` 必须**原字**出现在该锁生效镜头的 `image_prompt` 与 `video_prompt` 里
+- 每个 `beat` 恰好被一个镜头认领、按顺序；`Σ duration_sec == Σ beats[].seconds`
+
+完成后自检：`storyboard.py validate` 无错、`storyboard.py gates` 无 fail。

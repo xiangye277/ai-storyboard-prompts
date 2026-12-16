@@ -1,5 +1,7 @@
 # 写 prompt 的速查表
 
+> 配套阅读：[`prompts/05-continuity-locks.md`](../prompts/05-continuity-locks.md)（连戏锁）、[`prompts/06-slot-order.md`](../prompts/06-slot-order.md)（9 槽 / 7 槽）、[`prompts/08-model-adapters.md`](../prompts/08-model-adapters.md)（模型语法）。
+
 配套 `prompts/02-shot-to-image-prompt.md` 与 `03-shot-to-video-prompt.md`。查词、避坑用。
 
 ## 景别（中 / 英）

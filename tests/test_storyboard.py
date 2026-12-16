@@ -95,5 +95,104 @@ class StoryboardTests(unittest.TestCase):
         self.assertIn("Slow motion", res.stdout)
 
 
+
+
+class UpstreamFeatureTests(unittest.TestCase):
+    """Registry (characters/props/locks), beats, gates, libtv-nodes — v1.1 features."""
+
+    def setUp(self):
+        # Gate tests need a clean board regardless of what the shipped example evolves to.
+        self.doc = {
+            "version": "1.1", "title": "T", "logline": "L",
+            "style": {"visual": "cold teal night rain", "aspect_ratio": "16:9"},
+            "continuity_locks": [{"id": "LOCK-LAMP", "label": "lamp", "phrase": "a single warm paper lantern", "scope": "all"}],
+            "beats": [{"id": "B1", "seconds": 3}, {"id": "B2", "seconds": 3}],
+            "shots": [
+                {"id": "S01", "beat": "B1", "scene": "EXT. X", "shot_size": "远景", "duration_sec": 3,
+                 "action": "a", "image_prompt": "wide, a single warm paper lantern", "video_prompt": "slow push, a single warm paper lantern",
+                 "start_state": "x", "end_state": "y"},
+                {"id": "S02", "beat": "B2", "scene": "EXT. X", "shot_size": "特写", "duration_sec": 3,
+                 "action": "b", "image_prompt": "close, a single warm paper lantern", "video_prompt": "locked, a single warm paper lantern",
+                 "start_state": "x", "end_state": "y"},
+            ],
+        }
+
+    def test_valid_doc_has_no_structure_errors(self):
+        self.assertEqual(sb.validate(self.doc), [])
+
+    def test_unknown_lock_reference(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["continuity_locks"] = ["LOCK-NOPE"]
+        self.assertTrue(any("unknown lock" in e for e in sb.validate(doc)))
+
+    def test_unknown_beat_reference(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["beat"] = "B9"
+        self.assertTrue(any("unknown beat" in e for e in sb.validate(doc)))
+
+    def test_optional_field_type_errors(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["lens"] = 35
+        doc["shots"][0]["characters"] = "张三"
+        errs = sb.validate(doc)
+        self.assertTrue(any("lens must be a string" in e for e in errs))
+        self.assertTrue(any("characters must be an array" in e for e in errs))
+
+    def test_gates_pass_for_clean_board(self):
+        results = dict((m, lvl) for lvl, m in [(l, m) for l, m in sb.gates(self.doc)])
+        self.assertTrue(all(lvl != "fail" for lvl, _ in sb.gates(self.doc)))
+
+    def test_gate_missing_lock_phrase(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][1]["video_prompt"] = "locked, no lamp here"
+        fails = [m for lvl, m in sb.gates(doc) if lvl == "fail"]
+        self.assertTrue(any("lacks LOCK-LAMP" in m for m in fails), fails)
+
+    def test_gate_beat_gap(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][1]["beat"] = "B1"
+        fails = [m for lvl, m in sb.gates(doc) if lvl == "fail"]
+        self.assertTrue(any("beat coverage" in m for m in fails), fails)
+
+    def test_gate_three_same_sizes_warns(self):
+        doc = copy.deepcopy(self.doc)
+        doc["beats"].append({"id": "B3", "seconds": 3})
+        s3 = copy.deepcopy(doc["shots"][1]); s3["id"] = "S03"; s3["beat"] = "B3"
+        doc["shots"][0]["shot_size"] = "特写"
+        doc["shots"].append(s3)
+        self.assertEqual([s["shot_size"] for s in doc["shots"]], ["特写", "特写", "特写"])
+        levels = [lvl for lvl, m in sb.gates(doc) if "shot-size rhythm" in m]
+        self.assertEqual(levels, ["warn"])
+
+    def test_gate_dialogue_budget(self):
+        doc = copy.deepcopy(self.doc)
+        doc["shots"][0]["dialogue"] = "这是一句远远超过十五个字符预算的台词"
+        fails = [m for lvl, m in sb.gates(doc) if lvl == "fail"]
+        self.assertTrue(any("dialogue budget" in m for m in fails), fails)
+
+    def test_gates_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "b.json"
+            p.write_text(json.dumps(self.doc, ensure_ascii=False), encoding="utf-8")
+            res = subprocess.run([sys.executable, str(SCRIPT), "gates", str(p), "--json"], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertTrue(json.loads(res.stdout)["ok"])
+
+    def test_libtv_nodes(self):
+        nodes = sb.libtv_nodes(self.doc, "a" * 32, include_doc=True)
+        self.assertEqual(len(nodes), 3)
+        self.assertEqual(nodes[0]["nodeType"], "text")
+        self.assertEqual(nodes[1]["name"].split(" ")[0], "S01")
+        self.assertEqual(nodes[2]["idempotencyKey"].split("-")[1], "S02")
+        self.assertTrue(all(n["projectId"] == "a" * 32 for n in nodes))
+
+    def test_render_includes_new_sections(self):
+        doc = sb.load(EXAMPLE)
+        md = sb.render_markdown(doc)
+        self.assertIn("## 连戏锁", md)
+        self.assertIn("## 拍（节拍覆盖）", md)
+        self.assertIn("**分镜图 prompt**", md)
+        self.assertIn("LOCK-WHITEROBE", md)
+
 if __name__ == "__main__":
     unittest.main()

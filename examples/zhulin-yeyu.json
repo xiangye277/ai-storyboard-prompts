@@ -1,7 +1,10 @@
 {
+  "version": "1.1",
   "title": "竹林夜雨",
   "logline": "雨夜竹林，白衣剑客与黑衣刺客隔灯对峙——一滴水落地之间，胜负已分。",
   "genre": "武侠 / 悬疑",
+  "target_model": "seedance-2.5",
+  "prompt_language": "en",
   "style": {
     "visual": "电影感写实武侠，雨夜低照度，青绿冷调配暖黄孤灯，细腻雨丝与竹叶质感，35mm 胶片颗粒，高对比暗部",
     "aspect_ratio": "16:9",
@@ -13,18 +16,124 @@
       "暖黄",
       "玄黑",
       "月白"
-    ]
+    ],
+    "lighting": "key: single warm paper lantern at frame centre; cold rain rim from behind; deep teal shadow",
+    "camera": "35mm lenses, restrained camera, one move per shot",
+    "negative": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face"
   },
   "audio": {
     "music": "低频鼓点由远及近，拔刃瞬间全部静止",
     "ambience": "雨打竹叶、屋檐滴水、兵刃出鞘"
   },
+  "characters": [
+    {
+      "id": "CH1",
+      "name": "白衣剑客",
+      "description": "三十岁上下，清瘦，执一柄细直长剑，神情克制。",
+      "lock_phrase": "white linen robe with a wide sash, black hair tied high",
+      "voice": "低沉、少言"
+    },
+    {
+      "id": "CH2",
+      "name": "黑衣刺客",
+      "description": "身形利落，斗笠压眉，执一把弯短刃，几乎不露脸。",
+      "lock_phrase": "fitted black cloak and a curved short blade",
+      "voice": ""
+    }
+  ],
+  "props": [
+    {
+      "id": "P1",
+      "name": "孤灯",
+      "description": "悬在竹枝间的暖黄纸灯，风雨里轻晃。",
+      "state": "S01–S04 亮着；S05 仍亮但已停雨"
+    },
+    {
+      "id": "P2",
+      "name": "剑鞘",
+      "description": "黑漆剑鞘，水珠滚落。",
+      "state": "整场"
+    }
+  ],
+  "locations": [
+    {
+      "id": "L1",
+      "name": "雨夜竹林",
+      "description": "潮湿的竹道，两侧墨绿竹影，一盏孤灯居中。",
+      "lighting": "孤灯暖光居中，冷色月光从画右上方",
+      "anchors": [
+        "孤灯（中央）",
+        "竹丛（左右）",
+        "水洼（地面）"
+      ]
+    }
+  ],
+  "continuity_locks": [
+    {
+      "id": "LOCK-WHITEROBE",
+      "label": "白衣剑客常服",
+      "phrase": "white linen robe with a wide sash, black hair tied high",
+      "scope": "all",
+      "shots": []
+    },
+    {
+      "id": "LOCK-BLACKCLOAK",
+      "label": "黑衣刺客装束",
+      "phrase": "fitted black cloak and a curved short blade",
+      "scope": "all",
+      "shots": []
+    },
+    {
+      "id": "LOCK-LANTERN",
+      "label": "孤灯",
+      "phrase": "a single warm paper lantern",
+      "scope": "all",
+      "shots": []
+    }
+  ],
+  "beats": [
+    {
+      "id": "B1",
+      "scene": "EXT. 竹林 - 雨夜",
+      "description": "雨夜竹林，孤灯，两剪影对峙",
+      "seconds": 6
+    },
+    {
+      "id": "B2",
+      "scene": "EXT. 竹林 - 雨夜",
+      "description": "水珠沿剑鞘滚落，指节收紧",
+      "seconds": 4
+    },
+    {
+      "id": "B3",
+      "scene": "EXT. 竹林 - 雨夜",
+      "description": "两人动身，兵刃相撞火星",
+      "seconds": 5
+    },
+    {
+      "id": "B4",
+      "scene": "EXT. 竹林 - 雨夜",
+      "description": "白衣侧身避剑，袖起竹叶",
+      "seconds": 5
+    },
+    {
+      "id": "B5",
+      "scene": "EXT. 竹林 - 雨夜",
+      "description": "雨停，两人背对分立，灯晃",
+      "seconds": 5
+    }
+  ],
   "shots": [
     {
       "id": "S01",
       "scene": "EXT. 竹林 - 雨夜",
+      "beat": "B1",
       "shot_size": "大远景",
+      "camera_angle": "eye level, camera 1.2m high",
       "camera_movement": "固定机位，极缓慢前推",
+      "lens": "24mm, wide, deep focus",
+      "composition": "symmetrical, lantern dead centre",
+      "lighting": "warm lantern key at centre, cold moon rim from upper right, deep teal shadow",
       "duration_sec": 6,
       "location": "雨夜竹林",
       "time_of_day": "夜",
@@ -32,38 +141,77 @@
         "白衣剑客",
         "黑衣刺客"
       ],
+      "props": [
+        "孤灯"
+      ],
+      "purpose": "定调：冷雨 + 一点暖灯，把两人钉在同一个画面对立两侧。",
+      "start_state": "雨丝斜落，两剪影隔灯静止，竹叶下垂滴水。",
+      "end_state": "灯焰微颤，两人仍未动，画面更暗半档。",
+      "blocking": "白衣立画面左、黑衣立画面右，相距十步，孤灯居中悬在两人之间。",
       "action": "一盏孤灯悬在竹枝之间，雨丝斜落，两名剑客的剪影隔着灯火在竹林两端无声对峙。",
       "dialogue": "",
       "sound": "雨打竹叶，远处闷雷",
-      "image_prompt": "Cinematic wide shot of a rain-soaked bamboo forest at night, two lone swordsmen silhouettes facing each other across a single warm paper lantern hanging from a bamboo branch, diagonal rain streaks catching the light, deep teal shadows, mist, 35mm film grain, high contrast, widescreen 16:9",
-      "video_prompt": "Extremely slow push-in on a dark bamboo forest in heavy rain at night, a warm lantern hanging between two still silhouettes of swordsmen, rain streaks slanting across frame, lantern flame trembling in wind, bamboo leaves swaying, moody cinematic grading, 6 seconds, no camera shake",
+      "continuity_locks": [
+        "LOCK-WHITEROBE",
+        "LOCK-BLACKCLOAK",
+        "LOCK-LANTERN"
+      ],
+      "image_prompt": "Cinematic wide shot of a rain-soaked bamboo forest at night, two lonely silhouettes facing each other across a single warm paper lantern hanging from a bamboo branch: on frame-left the swordsman in white linen robe with a wide sash, black hair tied high; on frame-right the assassin in fitted black cloak and a curved short blade; diagonal rain streaks catching the light, deep teal shadows, mist, 35mm film grain, high contrast, 16:9",
+      "video_prompt": "Very slow push-in on a dark bamboo forest in heavy rain at night, a single warm paper lantern hanging between two still figures — the swordsman in white linen robe with a wide sash, black hair tied high on frame-left and the assassin in fitted black cloak and a curved short blade on frame-right; rain streaks slanting across frame, lantern flame trembling in wind, bamboo leaves swaying, moody cinematic grading, 6 seconds, no camera shake",
+      "frame_prompt": "大远景，雨夜竹林；画面左侧白衣剑客、右侧黑衣刺客隔着一盏悬在竹枝上的暖黄纸灯静止对峙，雨丝斜落，冷青暗部。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "transition": "cut",
       "notes": "全片定调镜头：冷雨 + 一点暖灯，两个剪影之间留出画面中心。"
     },
     {
       "id": "S02",
       "scene": "EXT. 竹林 - 雨夜 / 特写",
+      "beat": "B2",
       "shot_size": "特写",
+      "camera_angle": "eye level, slight high",
       "camera_movement": "微距固定，焦点跟随水珠下落",
+      "lens": "100mm macro, razor-thin DOF",
+      "composition": "diagonal scabbard",
+      "lighting": "warm lantern rim from left, cold rain fill",
       "duration_sec": 4,
       "location": "雨夜竹林",
       "time_of_day": "夜",
       "characters": [
         "白衣剑客"
       ],
+      "props": [
+        "剑鞘",
+        "孤灯"
+      ],
+      "purpose": "把时间压到一滴水珠上：开打前的最后一口气。",
+      "start_state": "剑鞘横持，水珠悬在鞘口将落未落，指节扣住剑柄。",
+      "end_state": "水珠落进水洼，涟漪扩散，指节收紧。",
+      "blocking": "白衣剑客的右手横持剑鞘占画面下半，背景竹影虚化。",
       "action": "白衣剑客的剑鞘横在雨里，一颗水珠沿鞘身滚落，砸在水洼上漾开一圈涟漪；剑柄旁的指节缓缓收紧。",
       "dialogue": "",
       "sound": "水珠落地一声脆响，雨声忽然变轻",
-      "image_prompt": "Extreme close-up macro shot of a raindrop sliding down a black lacquered sword scabbard held in a pale hand, blurred bamboo forest bokeh behind, warm lantern rim light, cold teal rain, one droplet about to fall, shallow depth of field, photorealistic, 35mm film grain, 16:9",
-      "video_prompt": "Macro close-up, a single raindrop rolls along a dark lacquered scabbard and falls into a puddle, concentric ripple spreading, fingers on the hilt slowly tightening, shallow depth of field, rain streaks in soft focus, cool teal tones with warm rim light, slow motion 120fps, 4 seconds",
+      "continuity_locks": [
+        "LOCK-WHITEROBE",
+        "LOCK-BLACKCLOAK",
+        "LOCK-LANTERN"
+      ],
+      "image_prompt": "Extreme close-up macro shot of a raindrop sliding down a black lacquered scabbard held in a pale hand, the sleeve of a white linen robe with a wide sash, black hair tied high at frame-left, the blurred silhouette of the assassin in a fitted black cloak and a curved short blade behind, rim light from a single warm paper lantern, cold teal rain, one droplet about to fall, shallow depth of field, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Macro close-up, a single raindrop rolls along a black lacquered scabbard held by the swordsman in a white linen robe with a wide sash, black hair tied high and fitted black cloak and a curved short blade at rest in the bokeh, falls into a puddle, concentric ripple spreading, fingers on the hilt slowly tightening, a single warm paper lantern glints in the background, shallow depth of field, rain streaks in soft focus, cool teal tones with warm rim light, slow motion 120fps, 4 seconds",
+      "frame_prompt": "特写，横持的黑漆剑鞘与一颗将落的水珠；画面左侧露出白袖一角，背景是虚化的黑衣刺客与暖黄孤灯。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "transition": "cut",
       "notes": "声音设计：雨声压低，只留一滴水。"
     },
     {
       "id": "S03",
       "scene": "EXT. 竹林 - 雨夜",
+      "beat": "B3",
       "shot_size": "中景",
+      "camera_angle": "eye level",
       "camera_movement": "手持轻微跟拍，撞击瞬间急停",
+      "lens": "35mm, medium DOF",
+      "composition": "diagonal clash at centre",
+      "lighting": "spark flash at contact, lantern warm from centre",
       "duration_sec": 5,
       "location": "雨夜竹林",
       "time_of_day": "夜",
@@ -71,19 +219,38 @@
         "白衣剑客",
         "黑衣刺客"
       ],
+      "props": [
+        "孤灯"
+      ],
+      "purpose": "能量最高点：火星是唯一暖色高光，打破僵局。",
+      "start_state": "两人各自提刃站在画面两侧，脚下水洼溅起。",
+      "end_state": "两刃相交在画面中央，火星四溅，两人被震得后仰半步。",
+      "blocking": "白衣自画面左、黑衣自画面右同时冲入中央，兵刃在画面正中相撞。",
       "action": "两人同时动身，白衣自左、黑衣自右踏入同一片雨幕，兵刃在半空相撞，火星四溅照亮半张脸。",
       "dialogue": "",
       "sound": "拔刃、踏水、金铁交鸣",
-      "image_prompt": "Cinematic medium shot of a white-robed swordsman and a black-clad assassin clashing blades in a rain-drenched bamboo forest at night, sparks flying at the point of impact, rain frozen mid-air, dramatic warm spark light on their wet faces, dark teal surroundings, dynamic composition, photorealistic, 35mm film grain, 16:9",
-      "video_prompt": "Medium handheld shot, two swordsmen burst toward each other through heavy rain and clash blades in mid-frame, bright sparks scatter at impact, water splashes from their feet, bamboo bending in the wind, brief slow motion at contact then snap back to speed, kinetic and tense, 5 seconds",
+      "continuity_locks": [
+        "LOCK-WHITEROBE",
+        "LOCK-BLACKCLOAK",
+        "LOCK-LANTERN"
+      ],
+      "image_prompt": "Cinematic medium shot of a white-robed swordsman in white linen robe with a wide sash, black hair tied high and a black-clad assassin in fitted black cloak and a curved short blade clashing blades in a rain-drenched bamboo forest at night, sparks flying at the point of impact, rain frozen mid-air, dramatic warm spark light on wet faces, a single warm paper lantern behind them, dark teal surroundings, dynamic composition, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Medium handheld shot, the swordsman in white linen robe with a wide sash, black hair tied high and the assassin in fitted black cloak and a curved short blade burst toward each other through heavy rain and clash blades in mid-frame, bright sparks scatter at impact, water splashes from their feet, bamboo bending in the wind, a single warm paper lantern swinging behind them, brief slow motion at contact then snap back to speed, kinetic and tense, 5 seconds",
+      "frame_prompt": "中景，白衣剑客从左、黑衣刺客从右冲入画面中央，双刃相撞火星四溅，雨幕被劈开，孤灯在他们身后的雨里摇晃。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "transition": "cut",
       "notes": "能量最高点：火花是唯一暖色高光。"
     },
     {
       "id": "S04",
       "scene": "EXT. 竹林 - 雨夜 / 慢动作",
+      "beat": "B4",
       "shot_size": "近景",
+      "camera_angle": "eye level, slightly low",
       "camera_movement": "环绕半周，慢动作",
+      "lens": "50mm, shallow DOF",
+      "composition": "centred subject, leaves foreground",
+      "lighting": "warm rim from lantern behind, cold rain light on face",
       "duration_sec": 5,
       "location": "雨夜竹林",
       "time_of_day": "夜",
@@ -91,19 +258,38 @@
         "白衣剑客",
         "黑衣刺客"
       ],
+      "props": [
+        "孤灯"
+      ],
+      "purpose": "转折：白衣险胜半招，情绪从爆发转成屏息。",
+      "start_state": "弯刃贴近白衣喉前寸许，白衣上身后仰，袖口扬起。",
+      "end_state": "弯刃劈空，白衣侧身贴刃而过，竹叶掠过镜头。",
+      "blocking": "白衣后仰占据画面中央偏右，黑衣的弯刃自画面左横切入。",
       "action": "白衣人侧身贴着剑锋避过，衣袖甩开一串水花，带起几片竹叶掠过镜头。",
       "dialogue": "",
       "sound": "所有声音抽空，只剩心跳与风声",
-      "image_prompt": "Slow-motion close shot of a white-robed swordsman leaning back to dodge a black blade inches from his throat, wide sleeve sweeping through rain droplets, bamboo leaves swirling in foreground, rim light from a distant lantern, teal and warm amber contrast, ultra detailed water particles, cinematic, 16:9",
-      "video_prompt": "Slow motion, camera arcs halfway around a white-robed swordsman bending backward as a blade passes within inches of his face, sleeve fabric and rain droplets suspended in air, bamboo leaves spin past the lens, shallow depth of field, 240fps feel, 5 seconds, no cuts",
+      "continuity_locks": [
+        "LOCK-WHITEROBE",
+        "LOCK-BLACKCLOAK",
+        "LOCK-LANTERN"
+      ],
+      "image_prompt": "Slow-motion close shot of the white-robed swordsman in white linen robe with a wide sash, black hair tied high leaning back to dodge a curved blade inches from his throat, the assassin's fitted black cloak and a curved short blade at frame-left, wide sleeve sweeping through rain droplets, bamboo leaves swirling in foreground, a single warm paper lantern glowing behind, fine suspended water particles, cinematic, 16:9",
+      "video_prompt": "Slow motion, camera arcs halfway around the swordsman in white linen robe with a wide sash, black hair tied high bending backward as the blade of the assassin in fitted black cloak and a curved short blade passes within inches of his face, sleeve fabric and rain droplets suspended in air, bamboo leaves spin past the lens, a single warm paper lantern blurred behind, shallow depth of field, 240fps feel, 5 seconds, no cuts",
+      "frame_prompt": "近景慢动作，白衣剑客后仰贴着一把弯刃避过，袖口和雨滴悬停在半空，几片竹叶掠过前景，背景是虚化的暖黄孤灯。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "transition": "cut",
       "notes": "全片最贵的动作镜头；注意袖口、雨滴、竹叶三层运动。"
     },
     {
       "id": "S05",
       "scene": "EXT. 竹林 - 雨夜 / 收束",
+      "beat": "B5",
       "shot_size": "远景",
+      "camera_angle": "eye level, high tripod",
       "camera_movement": "固定机位，雨停后极缓慢后拉",
+      "lens": "24mm, deep focus",
+      "composition": "symmetrical wide, two figures at edges",
+      "lighting": "lantern alone in centre, no rain, moonlight from upper right",
       "duration_sec": 5,
       "location": "雨夜竹林",
       "time_of_day": "夜",
@@ -111,12 +297,26 @@
         "白衣剑客",
         "黑衣刺客"
       ],
+      "props": [
+        "孤灯"
+      ],
+      "purpose": "收束：谁也没赢的空白，灯还晃着。",
+      "start_state": "雨停，两人背对镜头各立画面一侧，孤灯轻轻晃动。",
+      "end_state": "镜头后拉，两人在画面里变得更小，灯仍亮着。",
+      "blocking": "白衣立画面左端、黑衣立画面右端，背对镜头，孤灯居中。",
       "action": "雨停。两人各立竹林一侧，背对镜头，隔着一盏仍在晃动的孤灯，谁也没有回头。",
       "dialogue": "",
       "sound": "雨停，滴水，孤灯轻微吱呀",
-      "image_prompt": "Cinematic wide shot, rain has stopped in a bamboo forest at night, two swordsmen standing at opposite edges of frame with their backs to camera, a single warm lantern still swaying in the middle, wet bamboo reflecting lantern light, mist drifting, quiet and still composition, photorealistic, 35mm film grain, 16:9",
-      "video_prompt": "Static wide shot, rain has just stopped in a dark bamboo forest, two swordsmen standing far apart facing away from camera, one warm lantern still swaying in the center, last drops falling from bamboo leaves, mist slowly drifting, camera begins a very slow pull-back, 5 seconds, contemplative ending",
+      "continuity_locks": [
+        "LOCK-WHITEROBE",
+        "LOCK-BLACKCLOAK",
+        "LOCK-LANTERN"
+      ],
+      "image_prompt": "Cinematic wide shot, rain has stopped in a dark bamboo forest at night, on frame-left the swordsman in white linen robe with a wide sash, black hair tied high and on frame-right the assassin in fitted black cloak and a curved short blade stand with their backs to camera, a single warm paper lantern still swaying in the middle, wet bamboo reflecting lantern light, mist drifting, quiet still composition, photorealistic, 35mm film grain, 16:9",
+      "video_prompt": "Static wide shot, rain has just stopped in a dark bamboo forest, the swordsman in white linen robe with a wide sash, black hair tied high and the assassin in fitted black cloak and a curved short blade standing far apart facing away from camera, a single warm paper lantern still swaying in the centre, last drops falling from bamboo leaves, mist slowly drifting, camera begins a very slow pull-back, 5 seconds, contemplative ending",
+      "frame_prompt": "远景，雨停后的竹林夜色；画面左端白衣剑客、右端黑衣刺客背对镜头分立，孤灯在正中轻晃，积水映着暖光。",
       "negative_prompt": "modern clothing, text watermark, deformed hands, extra fingers, overexposed, blurry face",
+      "transition": "cut",
       "notes": "停在空白与余韵上，不做解释。"
     }
   ]

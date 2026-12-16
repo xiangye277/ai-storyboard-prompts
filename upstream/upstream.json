@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-17",
+  "note": "Upstream projects we study at source level. `commit` is the revision the notes in docs/upstream-research.md were written against. Run `python scripts/check_upstream.py` to see which ones moved; review the diff, then run with --update to bump pins.",
+  "upstreams": [
+    {
+      "id": "drama-skills",
+      "repo": "zenstory-ai/drama-skills",
+      "branch": "main",
+      "commit": "9b25bffe7b40afc7b6f166fc6732cb63b7785ee1",
+      "license": "MIT",
+      "borrowed": [
+        "continuity locks (LOCK-... phrase verbatim)",
+        "beat-based storyboard structure",
+        "shot-size rhythm & rhythm_profile",
+        "keyframe/first-last-frame boundary",
+        "dialogue timing budget",
+        "model cards (Seedance 2.5 / Kling 4.5 / MiniMax H3 / Wan 3.0 / MAGI-2)"
+      ],
+      "used_in": [
+        "prompts/05-continuity-locks.md",
+        "prompts/06-slot-order.md",
+        "prompts/08-model-adapters.md",
+        "prompts/09-quality-gates.md",
+        "schema/storyboard.schema.json"
+      ]
+    },
+    {
+      "id": "DirectorSKILL",
+      "repo": "wuwangzhang1216/DirectorSKILL",
+      "branch": "main",
+      "commit": "c65ae0d14457053efb1e354c7e7f7e120d97fad1",
+      "license": "MIT",
+      "borrowed": [
+        "9-slot keyframe order",
+        "7-slot video prompt budget & token economy",
+        "hard rules (one move per clip, end state, behavior not emotion, targeted negatives)",
+        "symptom-to-code failure diagnosis"
+      ],
+      "used_in": [
+        "prompts/06-slot-order.md",
+        "prompts/07-failure-modes.md"
+      ]
+    },
+    {
+      "id": "shuohao-skills",
+      "repo": "eternityspring/shuohao-skills",
+      "branch": "main",
+      "commit": "d40251d278d60b0e88c812685fb005e835334125",
+      "license": "Apache-2.0",
+      "borrowed": [
+        "segment → shot → keyframe three-layer board",
+        "beat claiming (exactly one shot per beat, in order)",
+        "quantified composition fields (lens/cameraPosition/composition/eyeline/focus/stability)",
+        "shot text vs frame prompt language split (generic identity in video, names in image prompt)",
+        "sound layers: dialogue / soundscape / music"
+      ],
+      "used_in": [
+        "prompts/06-slot-order.md",
+        "prompts/09-quality-gates.md",
+        "schema/storyboard.schema.json"
+      ]
+    },
+    {
+      "id": "Seedance2-Storyboard-Generator",
+      "repo": "liangdabiao/Seedance2-Storyboard-Generator",
+      "branch": "main",
+      "commit": "ab54d2ef4294bdb75cb353abbb56f7b22e31a376",
+      "license": "NO LICENSE FILE (reference only, no code copied)",
+      "borrowed": [
+        "文-资-视-剪 pipeline framing",
+        "asset prompt rules (character full-body white background, scene front/reverse/side plates, prop white background)",
+        "Seedance prompt template with @图片N and time blocks"
+      ],
+      "used_in": [
+        "prompts/08-model-adapters.md",
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "story-shot-agent",
+      "repo": "neopen/story-shot-agent",
+      "branch": "main",
+      "commit": "abb21522dde4335d1cd0f8e2990b46b9a9445fbd",
+      "license": "Apache-2.0",
+      "borrowed": [
+        "FilmPlan contract idea: storyboard/shot/prompt/continuity/quality_report as one verifiable JSON",
+        "shot fields (camera{angle,movement,lens}, visual_description{environment,lighting,visual_style})",
+        "prompt record (target_type/target_id/prompt_type/language/negative_prompt)"
+      ],
+      "used_in": [
+        "schema/storyboard.schema.json",
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "Toonflow-app",
+      "repo": "HBAI-Ltd/Toonflow-app",
+      "branch": "master",
+      "commit": "4c38a988cf15864603b322baa1cf23be2e4f1bad",
+      "license": "MIT",
+      "borrowed": [
+        "product framing reference only (canvas / 3D previs / shot-by-shot generation)"
+      ],
+      "used_in": [
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "Jellyfish",
+      "repo": "Forget-C/Jellyfish",
+      "branch": "main",
+      "commit": "80c49a6b77ca9a44389b6ea33100073e9c51fff4",
+      "license": "Apache-2.0",
+      "borrowed": [
+        "MCP-integrated storyboard workspace reference (storyboard canvas + MCP)"
+      ],
+      "used_in": [
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "ArcReel",
+      "repo": "ArcReel/ArcReel",
+      "branch": "main",
+      "commit": "f796aaab2d20eea3c0f6aebb7aeda40bdcb092ac",
+      "license": "AGPL-3.0",
+      "borrowed": [
+        "asset-consistency pipeline reference (novel → assets → storyboard → video)"
+      ],
+      "used_in": [
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "open-ai-canvas",
+      "repo": "ddcat-ai/open-ai-canvas",
+      "branch": "main",
+      "commit": "1d30d601eecaa2645fd9bdd430836d72417353e6",
+      "license": "MIT",
+      "borrowed": [
+        "infinite-canvas + agent operations reference"
+      ],
+      "used_in": [
+        "docs/upstream-research.md"
+      ]
+    },
+    {
+      "id": "aid-studio",
+      "repo": "shijue-aid/aid-studio",
+      "branch": "main",
+      "commit": "bef45393832415fb994b887d79a90800c315d7e9",
+      "license": "MIT",
+      "borrowed": [
+        "self-hosted workbench reference (script / characters / storyboard / dubbing)"
+      ],
+      "used_in": [
+        "docs/upstream-research.md"
+      ]
+    }
+  ]
+}

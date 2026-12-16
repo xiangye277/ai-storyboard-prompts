@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * 1"   # Mondays 02:17 UTC — report upstream movement
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate example
+        run: python scripts/storyboard.py validate examples/zhulin-yeyu.json
+      - name: Quality gates
+        run: python scripts/storyboard.py gates examples/zhulin-yeyu.json
+      - name: Render + CSV smoke
+        run: |
+          python scripts/storyboard.py render examples/zhulin-yeyu.json -o storyboard.md
+          python scripts/storyboard.py export-csv examples/zhulin-yeyu.json -o storyboard.csv
+
+  upstream:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check upstream repos for new commits
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/check_upstream.py
