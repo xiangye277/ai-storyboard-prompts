@@ -63,7 +63,8 @@ def main(argv=None) -> int:
 
     if args.update and moved:
         registry["checked_at"] = __import__("datetime").date.today().isoformat()
-        REGISTRY.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        with open(REGISTRY, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(registry, ensure_ascii=False, indent=2) + "\n")
 
     if args.json:
         print(json.dumps({"checked_at": registry.get("checked_at"), "moved": moved, "upstreams": rows}, ensure_ascii=False, indent=2))

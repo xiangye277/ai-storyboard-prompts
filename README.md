@@ -37,7 +37,7 @@ examples/zhulin-yeyu.json  ──validate──▶  结构 / 交叉引用校验
 | [`scripts/storyboard.py`](scripts/storyboard.py) | 命令行：`validate` / `gates` / `render` / `export-csv` / `libtv-args` / `libtv-nodes` / `prompt` / `new` |
 | [`scripts/check_upstream.py`](scripts/check_upstream.py) | 对比 [`upstream/upstream.json`](upstream/upstream.json) 钉死的 commit，报告上游更新 |
 | [`tests/test_storyboard.py`](tests/test_storyboard.py) | 20 个 unittest（校验、gates、渲染、CSV、LibTV 参数、新字段） |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI：Linux/Windows × Python 3.9/3.12 跑测试；每周一检查上游更新 |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI：Ubuntu 22.04/Windows × Python 3.9/3.13 跑测试；每周一检查上游更新 |
 
 ## 快速开始
 

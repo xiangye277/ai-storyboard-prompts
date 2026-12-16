@@ -486,7 +486,8 @@ def find_shot(doc: dict, shot_id: str) -> dict:
 
 def write_out(text: str, out: str = "") -> None:
     if out:
-        Path(out).write_text(text, encoding="utf-8", newline="\n")
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
     else:
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stdout.buffer.write((text if text.endswith("\n") else text + "\n").encode("utf-8"))
@@ -539,7 +540,8 @@ def main(argv=None) -> int:
         if args.command == "new":
             skeleton = json.loads(TEMPLATE.read_text(encoding="utf-8"))
             skeleton["title"] = args.title
-            Path(args.out).write_text(json.dumps(skeleton, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+            with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(json.dumps(skeleton, ensure_ascii=False, indent=2) + "\n")
             print(f"wrote {args.out}")
             return 0
 
